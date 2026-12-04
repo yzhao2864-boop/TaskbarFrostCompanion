@@ -23,6 +23,7 @@ namespace TaskbarFrostEffect
         private const int WS_EX_TOPMOST = 0x00000008;
         private const int WS_EX_TRANSPARENT = 0x00000020;
         private const int WS_EX_TOOLWINDOW = 0x00000080;
+        private const int WS_EX_LAYERED = 0x00080000;
         private const int WS_EX_NOACTIVATE = 0x08000000;
         private const int WM_WINDOWPOSCHANGING = 0x0046;
         private const uint GW_HWNDPREV = 3;
@@ -77,6 +78,9 @@ namespace TaskbarFrostEffect
 
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern int GetClassName(IntPtr hWnd, System.Text.StringBuilder lpClassName, int nMaxCount);
+
+        [DllImport("user32.dll", CharSet = CharSet.Auto)]
+        private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder lpString, int nMaxCount);
 
         [DllImport("user32.dll")]
         private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
@@ -403,12 +407,48 @@ namespace TaskbarFrostEffect
             UpdateBoundsToTaskbar(forceRebuild: true);
             InitParticles();
             InitSpecialEffects();
+            SystemEvents.DisplaySettingsChanged += OnOverlayDisplayOrSessionChanged;
+            SystemEvents.SessionSwitch += OnOverlaySessionSwitch;
+            SystemEvents.PowerModeChanged += OnOverlayPowerModeChanged;
             _animTimer.Start();
             _layoutTimer.Start();
         }
 
+        private void OnOverlayDisplayOrSessionChanged(object sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                UpdateBoundsToTaskbar(forceRebuild: true);
+            }));
+        }
+
+        private void OnOverlaySessionSwitch(object sender, SessionSwitchEventArgs e)
+        {
+            if (e.Reason == SessionSwitchReason.SessionUnlock || e.Reason == SessionSwitchReason.ConsoleConnect)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    UpdateBoundsToTaskbar(forceRebuild: true);
+                }));
+            }
+        }
+
+        private void OnOverlayPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode == PowerModes.Resume)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    UpdateBoundsToTaskbar(forceRebuild: true);
+                }));
+            }
+        }
+
         protected override void OnClosed(EventArgs e)
         {
+            try { SystemEvents.DisplaySettingsChanged -= OnOverlayDisplayOrSessionChanged; } catch { }
+            try { SystemEvents.SessionSwitch -= OnOverlaySessionSwitch; } catch { }
+            try { SystemEvents.PowerModeChanged -= OnOverlayPowerModeChanged; } catch { }
             for (int i = 0; i < _winEventHooks.Count; i++)
             {
                 if (_winEventHooks[i] != IntPtr.Zero)
@@ -571,6 +611,20 @@ namespace TaskbarFrostEffect
                 cls.StartsWith("Shell_", StringComparison.Ordinal) ||
                 cls.StartsWith("XamlExplorerHostIslandWindow", StringComparison.Ordinal) ||
                 cls.StartsWith("TopLevelWindowForOverflow", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            int exStyle = GetWindowLong(fg, GWL_EXSTYLE);
+            if ((exStyle & (WS_EX_TRANSPARENT | WS_EX_LAYERED)) == (WS_EX_TRANSPARENT | WS_EX_LAYERED))
+            {
+                return false;
+            }
+
+            sb.Length = 0;
+            GetWindowText(fg, sb, sb.Capacity);
+            string fgTitle = sb.ToString();
+            if (fgTitle == "桌面口袋" || cls.IndexOf("桌面口袋", StringComparison.OrdinalIgnoreCase) >= 0)
             {
                 return false;
             }

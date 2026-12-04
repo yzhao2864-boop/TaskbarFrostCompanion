@@ -479,10 +479,58 @@ namespace TaskbarFrostEffect
             return pool[idx];
         }
 
-        private static DesktopSceneVariant ResolveSceneVariant(DateTime now, int microSlot, int rollOffset)
+        private static DesktopSceneVariant ResolveSceneVariant(DateTime now, VisualTheme theme, int microSlot, int rollOffset)
         {
-            int idx = Math.Abs(now.Year * 11 + now.DayOfYear * 7 + microSlot + rollOffset) % 4;
-            return (DesktopSceneVariant)idx;
+            DesktopSceneVariant[] pool;
+            switch (theme)
+            {
+                case VisualTheme.WinterFrost:
+                    pool = new[] { DesktopSceneVariant.AlpineCabin, DesktopSceneVariant.LakesideReflection };
+                    break;
+                case VisualTheme.MidnightAurora:
+                    pool = new[] { DesktopSceneVariant.AlpineCabin, DesktopSceneVariant.LakesideReflection, DesktopSceneVariant.CoastalLighthouse };
+                    break;
+                case VisualTheme.StarryNight:
+                    pool = new[] { DesktopSceneVariant.LakesideReflection, DesktopSceneVariant.CoastalLighthouse, DesktopSceneVariant.AlpineCabin };
+                    break;
+                case VisualTheme.PrismShimmer:
+                    pool = new[] { DesktopSceneVariant.LakesideReflection, DesktopSceneVariant.AlpineCabin, DesktopSceneVariant.CoastalLighthouse };
+                    break;
+                case VisualTheme.DawnMist:
+                    pool = new[] { DesktopSceneVariant.PavilionHills, DesktopSceneVariant.LakesideReflection, DesktopSceneVariant.CoastalLighthouse };
+                    break;
+                case VisualTheme.MorningBreeze:
+                    pool = new[] { DesktopSceneVariant.CoastalLighthouse, DesktopSceneVariant.PavilionHills, DesktopSceneVariant.LakesideReflection };
+                    break;
+                case VisualTheme.AfternoonSun:
+                    pool = new[] { DesktopSceneVariant.AlpineCabin, DesktopSceneVariant.CoastalLighthouse, DesktopSceneVariant.PavilionHills };
+                    break;
+                case VisualTheme.SunsetGlow:
+                    pool = new[] { DesktopSceneVariant.CoastalLighthouse, DesktopSceneVariant.LakesideReflection, DesktopSceneVariant.PavilionHills };
+                    break;
+                case VisualTheme.CloudyMist:
+                    pool = new[] { DesktopSceneVariant.PavilionHills, DesktopSceneVariant.LakesideReflection, DesktopSceneVariant.CoastalLighthouse };
+                    break;
+                case VisualTheme.SakuraMoon:
+                case VisualTheme.SpringBlossom:
+                    pool = new[] { DesktopSceneVariant.PavilionHills, DesktopSceneVariant.LakesideReflection };
+                    break;
+                case VisualTheme.SummerFireflies:
+                    pool = new[] { DesktopSceneVariant.LakesideReflection, DesktopSceneVariant.PavilionHills };
+                    break;
+                case VisualTheme.AutumnLeaves:
+                    pool = new[] { DesktopSceneVariant.PavilionHills, DesktopSceneVariant.AlpineCabin, DesktopSceneVariant.LakesideReflection };
+                    break;
+                case VisualTheme.EmberLantern:
+                    pool = new[] { DesktopSceneVariant.PavilionHills, DesktopSceneVariant.AlpineCabin };
+                    break;
+                case VisualTheme.RainRipples:
+                default:
+                    pool = new[] { DesktopSceneVariant.LakesideReflection, DesktopSceneVariant.CoastalLighthouse, DesktopSceneVariant.PavilionHills };
+                    break;
+            }
+            int idx = Math.Abs(now.Year * 11 + now.DayOfYear * 7 + microSlot + rollOffset) % pool.Length;
+            return pool[idx];
         }
 
         private static string GetSceneVariantName(DesktopSceneVariant variant)
@@ -578,7 +626,7 @@ namespace TaskbarFrostEffect
                     break;
             }
 
-            DesktopSceneVariant sceneVariant = ResolveSceneVariant(now, microSlot, _dailyRollOffset);
+            DesktopSceneVariant sceneVariant = ResolveSceneVariant(now, resolved, microSlot, _dailyRollOffset);
             string themeDisplay = GetThemeDisplayName(resolved);
             string sceneDisplay = GetSceneVariantName(sceneVariant);
 

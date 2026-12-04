@@ -37,6 +37,9 @@ namespace TaskbarFrostEffect
         private const uint SWP_NOACTIVATE = 0x0010;
         private const uint SWP_SHOWWINDOW = 0x0040;
 
+        private const uint GW_HWNDNEXT = 2;
+        private const uint GW_HWNDPREV = 3;
+
         private const int SW_HIDE = 0;
         private const int SW_SHOWNA = 8;
 
@@ -109,6 +112,15 @@ namespace TaskbarFrostEffect
         [DllImport("user32.dll")]
         private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
 
+        [DllImport("user32.dll")]
+        private static extern bool IsWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
         [DllImport("user32.dll", CharSet = CharSet.Auto)]
         private static extern bool SystemParametersInfo(uint uiAction, uint uiParam, string pvParam, uint fWinIni);
 
@@ -164,6 +176,9 @@ namespace TaskbarFrostEffect
 
         private double _time = 0.0;
         private double _windForce = 0.0;
+        private double _windTarget = 2.0;
+        private double _windChangeTimer = 0.0;
+        private readonly Stopwatch _frameClock = Stopwatch.StartNew();
         private EffectIntensity _intensity = EffectIntensity.Standard;
         private VisualTheme _theme = VisualTheme.AfternoonSun;
         private int _solarTermIndex = 21;
@@ -206,10 +221,12 @@ namespace TaskbarFrostEffect
             SourceInitialized += OnSourceInitialized;
             Loaded += OnLoaded;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+            SystemEvents.SessionSwitch += OnSessionSwitch;
+            SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
             _animTimer = new DispatcherTimer(DispatcherPriority.Render)
             {
-                Interval = TimeSpan.FromMilliseconds(28)
+                Interval = TimeSpan.FromMilliseconds(20)
             };
             _animTimer.Tick += OnAnimTick;
 
@@ -247,7 +264,38 @@ namespace TaskbarFrostEffect
                 UpdateMetrics();
                 InvalidateBackdropCache();
                 AttachToDesktop();
+                EvaluateDesktopVisibility();
             }));
+        }
+
+        private void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
+        {
+            if (_isClosing) return;
+            if (e.Reason == SessionSwitchReason.SessionUnlock || e.Reason == SessionSwitchReason.ConsoleConnect)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    _frameClock.Restart();
+                    UpdateMetrics();
+                    AttachToDesktop();
+                    EvaluateDesktopVisibility();
+                }));
+            }
+        }
+
+        private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
+        {
+            if (_isClosing) return;
+            if (e.Mode == PowerModes.Resume)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    _frameClock.Restart();
+                    UpdateMetrics();
+                    AttachToDesktop();
+                    EvaluateDesktopVisibility();
+                }));
+            }
         }
 
         private void UpdateMetrics()
@@ -367,13 +415,28 @@ namespace TaskbarFrostEffect
 
         private void OnAnimTick(object sender, EventArgs e)
         {
-            if (_isClosing || !_isDesktopCurrentlyVisible) return;
-            const double dt = 0.028;
+            if (_isClosing || !_isDesktopCurrentlyVisible)
+            {
+                _frameClock.Restart();
+                return;
+            }
+            double dt = _frameClock.Elapsed.TotalSeconds;
+            _frameClock.Restart();
+            if (dt < 0.005) dt = 0.005;
+            if (dt > 0.05) dt = 0.05;
+
             _time += dt;
-            _windForce = Math.Sin(_time * 0.24) * 14.0 + Math.Cos(_time * 0.61) * 6.0;
+            _windChangeTimer -= dt;
+            if (_windChangeTimer <= 0.0)
+            {
+                _windChangeTimer = 3.5 + _rng.NextDouble() * 4.5;
+                _windTarget = (_rng.NextDouble() - 0.35) * 18.0;
+            }
+            _windForce += (_windTarget - _windForce) * Math.Min(1.0, dt * 1.4);
+
             if (_transitionAlpha < 1.0)
             {
-                _transitionAlpha = Math.Min(1.0, _transitionAlpha + dt * 0.45);
+                _transitionAlpha = Math.Min(1.0, _transitionAlpha + dt * 0.35);
                 if (_transitionAlpha >= 1.0)
                 {
                     _prevBackdropCache = null;
@@ -402,21 +465,69 @@ namespace TaskbarFrostEffect
             }
 
             IntPtr curProgman = FindWindow("Progman", null);
-            if (curProgman != IntPtr.Zero && curProgman != _attachedProgman)
+            if (curProgman != IntPtr.Zero &&
+                (curProgman != _attachedProgman ||
+                 (_isRaisedDesktop && GetParent(_myHwnd) != curProgman) ||
+                 (_shellDefView != IntPtr.Zero && !IsWindow(_shellDefView))))
             {
                 AttachToDesktop();
             }
-            else if (_isAttached && _isRaisedDesktop && _workerW != IntPtr.Zero)
+            else if (_isAttached && _isRaisedDesktop && curProgman != IntPtr.Zero)
             {
-                IntPtr afterMe = (_shellDefView != IntPtr.Zero) ? _shellDefView : HWND_BOTTOM;
-                SetWindowPos(_workerW, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                if (_isDesktopCurrentlyVisible)
+                _shellDefView = FindWindowEx(curProgman, IntPtr.Zero, "SHELLDLL_DefView", null);
+                _workerW = FindWindowEx(curProgman, IntPtr.Zero, "WorkerW", null);
+                if (_isDesktopCurrentlyVisible && !IsCorrectProgmanZOrder(_myHwnd, _shellDefView, _workerW))
                 {
+                    IntPtr afterMe = (_shellDefView != IntPtr.Zero) ? _shellDefView : HWND_BOTTOM;
+                    if (_workerW != IntPtr.Zero)
+                    {
+                        SetWindowPos(_workerW, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                    }
                     SetWindowPos(_myHwnd, afterMe, 0, 0, _physW, _physH, SWP_NOACTIVATE);
                 }
             }
 
             EvaluateDesktopVisibility();
+        }
+
+        private static bool IsCorrectProgmanZOrder(IntPtr sceneHwnd, IntPtr defView, IntPtr workerW)
+        {
+            if (sceneHwnd == IntPtr.Zero) return false;
+            if (defView != IntPtr.Zero)
+            {
+                bool seenDefBeforeScene = false;
+                IntPtr prev = GetWindow(sceneHwnd, GW_HWNDPREV);
+                int guard = 0;
+                while (prev != IntPtr.Zero && guard < 128)
+                {
+                    if (prev == defView)
+                    {
+                        seenDefBeforeScene = true;
+                        break;
+                    }
+                    prev = GetWindow(prev, GW_HWNDPREV);
+                    guard++;
+                }
+                if (!seenDefBeforeScene) return false;
+            }
+            if (workerW != IntPtr.Zero)
+            {
+                bool seenWorkerAfterScene = false;
+                IntPtr next = GetWindow(sceneHwnd, GW_HWNDNEXT);
+                int guard = 0;
+                while (next != IntPtr.Zero && guard < 128)
+                {
+                    if (next == workerW)
+                    {
+                        seenWorkerAfterScene = true;
+                        break;
+                    }
+                    next = GetWindow(next, GW_HWNDNEXT);
+                    guard++;
+                }
+                if (!seenWorkerAfterScene) return false;
+            }
+            return true;
         }
 
         private void EvaluateDesktopVisibility()
@@ -425,63 +536,81 @@ namespace TaskbarFrostEffect
 
             bool covered = false;
             bool anyOpen = false;
+            bool forceDesktopVisible = false;
+
+            IntPtr fg = GetForegroundWindow();
+            if (fg != IntPtr.Zero)
+            {
+                StringBuilder fgSb = new StringBuilder(128);
+                GetClassName(fg, fgSb, 128);
+                string fgCls = fgSb.ToString();
+                if (fgCls == "Progman" || fgCls == "WorkerW")
+                {
+                    forceDesktopVisible = true;
+                }
+            }
+
             double screenArea = Math.Max(1.0, (double)_physW * _physH);
             StringBuilder sb = new StringBuilder(128);
 
-            EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
+            if (!forceDesktopVisible)
             {
-                if (hWnd == _myHwnd) return true;
-                if (!IsWindowVisible(hWnd) || IsIconic(hWnd)) return true;
-
-                uint pid;
-                GetWindowThreadProcessId(hWnd, out pid);
-                if (pid == _ownPid) return true;
-
-                int exStyle = GetWindowLong(hWnd, GWL_EXSTYLE);
-                if ((exStyle & WS_EX_TOOLWINDOW) != 0) return true;
-
-                int cloaked = 0;
-                if (DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0)
+                EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
                 {
+                    if (hWnd == _myHwnd) return true;
+                    if (!IsWindowVisible(hWnd) || IsIconic(hWnd)) return true;
+
+                    uint pid;
+                    GetWindowThreadProcessId(hWnd, out pid);
+                    if (pid == _ownPid) return true;
+
+                    int exStyle = GetWindowLong(hWnd, GWL_EXSTYLE);
+                    if ((exStyle & WS_EX_TOOLWINDOW) != 0) return true;
+                    if ((exStyle & WS_EX_TRANSPARENT) != 0 && (exStyle & WS_EX_LAYERED) != 0) return true;
+
+                    int cloaked = 0;
+                    if (DwmGetWindowAttribute(hWnd, DWMWA_CLOAKED, out cloaked, 4) == 0 && cloaked != 0)
+                    {
+                        return true;
+                    }
+
+                    sb.Length = 0;
+                    GetClassName(hWnd, sb, 128);
+                    string cls = sb.ToString();
+                    if (IsIgnoredShellClass(cls)) return true;
+
+                    sb.Length = 0;
+                    GetWindowText(hWnd, sb, 128);
+                    string winTitle = sb.ToString();
+                    if (winTitle == "桌面口袋" || cls.IndexOf("桌面口袋", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return true;
+                    }
+
+                    RECT r;
+                    if (DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, out r, Marshal.SizeOf(typeof(RECT))) != 0)
+                    {
+                        if (!GetWindowRect(hWnd, out r)) return true;
+                    }
+
+                    int rw = r.Right - r.Left;
+                    int rh = r.Bottom - r.Top;
+                    if (rw < 260 || rh < 140) return true;
+
+                    int ix = Math.Max(0, Math.Min(_physW, r.Right) - Math.Max(0, r.Left));
+                    int iy = Math.Max(0, Math.Min(_physH, r.Bottom) - Math.Max(0, r.Top));
+                    double intersectArea = (double)ix * iy;
+                    if (intersectArea <= 0.0) return true;
+
+                    anyOpen = true;
+                    if (intersectArea / screenArea >= 0.85)
+                    {
+                        covered = true;
+                        return false;
+                    }
                     return true;
-                }
-
-                sb.Length = 0;
-                GetClassName(hWnd, sb, 128);
-                string cls = sb.ToString();
-                if (IsIgnoredShellClass(cls)) return true;
-
-                sb.Length = 0;
-                GetWindowText(hWnd, sb, 128);
-                string winTitle = sb.ToString();
-                if (winTitle == "桌面口袋" || cls.IndexOf("桌面口袋", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
-
-                RECT r;
-                if (DwmGetWindowAttribute(hWnd, DWMWA_EXTENDED_FRAME_BOUNDS, out r, Marshal.SizeOf(typeof(RECT))) != 0)
-                {
-                    if (!GetWindowRect(hWnd, out r)) return true;
-                }
-
-                int rw = r.Right - r.Left;
-                int rh = r.Bottom - r.Top;
-                if (rw < 260 || rh < 140) return true;
-
-                int ix = Math.Max(0, Math.Min(_physW, r.Right) - Math.Max(0, r.Left));
-                int iy = Math.Max(0, Math.Min(_physH, r.Bottom) - Math.Max(0, r.Top));
-                double intersectArea = (double)ix * iy;
-                if (intersectArea <= 0.0) return true;
-
-                anyOpen = true;
-                if (intersectArea / screenArea >= 0.85)
-                {
-                    covered = true;
-                    return false;
-                }
-                return true;
-            }, IntPtr.Zero);
+                }, IntPtr.Zero);
+            }
 
             _hasAnyOpenApp = anyOpen;
             _isDesktopCoveredByApp = covered;
@@ -539,20 +668,26 @@ namespace TaskbarFrostEffect
                    cls == "TaskListThumbnailWnd" ||
                    cls == "ForegroundStaging" ||
                    cls == "Shell_InputSwitchTopLevelWindow" ||
-                   cls == "MultitaskingViewFrame";
+                   cls == "Shell_InputSwitchDismissOverlay" ||
+                   cls == "MultitaskingViewFrame" ||
+                   cls == "ControlCenterWindow" ||
+                   cls == "Windows.UI.Input.InputSite.WindowClass" ||
+                   cls.StartsWith("XamlExplorerHostIslandWindow", StringComparison.Ordinal) ||
+                   cls.StartsWith("TopLevelWindowForOverflow", StringComparison.Ordinal);
         }
 
         public void SetTheme(VisualTheme theme, int solarTermIndex, int daySeed, DesktopSceneVariant sceneVariant)
         {
             if (_theme != theme || _solarTermIndex != solarTermIndex || _daySeed != daySeed || _sceneVariant != sceneVariant)
             {
-                if (_backdropCache != null)
+                if (_backdropCache != null && _time >= 4.0)
                 {
                     _prevBackdropCache = _backdropCache;
                     _transitionAlpha = 0.0;
                 }
                 else
                 {
+                    _prevBackdropCache = null;
                     _transitionAlpha = 1.0;
                 }
                 _theme = theme;
@@ -623,6 +758,8 @@ namespace TaskbarFrostEffect
             try { _animTimer.Stop(); } catch { }
             try { _visTimer.Stop(); } catch { }
             try { SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged; } catch { }
+            try { SystemEvents.SessionSwitch -= OnSessionSwitch; } catch { }
+            try { SystemEvents.PowerModeChanged -= OnPowerModeChanged; } catch { }
 
             if (_myHwnd != IntPtr.Zero)
             {
@@ -649,8 +786,9 @@ namespace TaskbarFrostEffect
             EnsureBackdropCache(w, h);
             if (_transitionAlpha < 1.0 && _prevBackdropCache != null && _backdropCache != null)
             {
+                double easedAlpha = _transitionAlpha * _transitionAlpha * (3.0 - 2.0 * _transitionAlpha);
                 dc.DrawImage(_prevBackdropCache, new Rect(0.0, 0.0, w, h));
-                dc.PushOpacity(_transitionAlpha);
+                dc.PushOpacity(easedAlpha);
                 dc.DrawImage(_backdropCache, new Rect(0.0, 0.0, w, h));
                 dc.Pop();
             }
