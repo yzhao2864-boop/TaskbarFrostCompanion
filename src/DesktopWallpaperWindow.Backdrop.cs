@@ -38,6 +38,8 @@ namespace TaskbarFrostEffect
             public double Size;
             public double Phase;
             public double Speed;
+            public int ColorIdx;
+            public bool IsBright;
         }
 
         private struct SmokePuff
@@ -104,29 +106,32 @@ namespace TaskbarFrostEffect
         private void InitBackgroundMotion()
         {
             _bgStars.Clear();
-            for (int i = 0; i < 68; i++)
+            for (int i = 0; i < 84; i++)
             {
+                bool bright = (i % 7 == 0);
                 _bgStars.Add(new BgStar
                 {
                     XNorm = 0.02 + _rng.NextDouble() * 0.96,
                     YNorm = 0.03 + _rng.NextDouble() * 0.56,
-                    Size = 0.8 + _rng.NextDouble() * 1.6,
+                    Size = bright ? (1.6 + _rng.NextDouble() * 1.1) : (0.7 + _rng.NextDouble() * 1.1),
                     Phase = _rng.NextDouble() * Math.PI * 2.0,
-                    Speed = 0.8 + _rng.NextDouble() * 1.9
+                    Speed = 0.55 + _rng.NextDouble() * 1.35,
+                    ColorIdx = i % 4,
+                    IsBright = bright
                 });
             }
 
             _clouds.Clear();
-            for (int i = 0; i < 5; i++)
+            for (int i = 0; i < 6; i++)
             {
                 _clouds.Add(new DriftingCloud
                 {
                     X = _rng.NextDouble() * Math.Max(800.0, _logicalW),
-                    YNorm = 0.10 + i * 0.065 + _rng.NextDouble() * 0.03,
-                    Width = 140.0 + _rng.NextDouble() * 160.0,
-                    Height = 28.0 + _rng.NextDouble() * 20.0,
-                    Speed = 4.0 + _rng.NextDouble() * 6.5,
-                    Alpha = (byte)(18 + _rng.Next(22))
+                    YNorm = 0.09 + i * 0.062 + _rng.NextDouble() * 0.03,
+                    Width = 180.0 + _rng.NextDouble() * 190.0,
+                    Height = 36.0 + _rng.NextDouble() * 24.0,
+                    Speed = 3.2 + _rng.NextDouble() * 5.2,
+                    Alpha = (byte)(24 + _rng.Next(24))
                 });
             }
             _smokePuffs.Clear();
@@ -273,8 +278,8 @@ namespace TaskbarFrostEffect
                     p.CelestialCore = System.Windows.Media.Color.FromRgb(236, 248, 255);
                     p.CelestialHalo = System.Windows.Media.Color.FromArgb(90, 145, 242, 214);
                     p.AccentGlow = System.Windows.Media.Color.FromRgb(120, 245, 198);
-                    p.AuroraA = System.Windows.Media.Color.FromArgb(85, 76, 240, 185);
-                    p.AuroraB = System.Windows.Media.Color.FromArgb(72, 130, 128, 248);
+                    p.AuroraA = System.Windows.Media.Color.FromArgb(90, 76, 240, 185);
+                    p.AuroraB = System.Windows.Media.Color.FromArgb(76, 130, 128, 248);
                     p.IsNight = true; p.HasAurora = true; p.HasSnowGround = true; p.HasMoon = true;
                     break;
 
@@ -292,8 +297,8 @@ namespace TaskbarFrostEffect
                     p.CelestialCore = System.Windows.Media.Color.FromRgb(255, 246, 214);
                     p.CelestialHalo = System.Windows.Media.Color.FromArgb(95, 185, 212, 255);
                     p.AccentGlow = System.Windows.Media.Color.FromRgb(255, 216, 138);
-                    p.AuroraA = System.Windows.Media.Color.FromArgb(52, 118, 168, 255);
-                    p.AuroraB = System.Windows.Media.Color.FromArgb(46, 178, 132, 248);
+                    p.AuroraA = System.Windows.Media.Color.FromArgb(56, 118, 168, 255);
+                    p.AuroraB = System.Windows.Media.Color.FromArgb(50, 178, 132, 248);
                     p.IsNight = true; p.HasAurora = true; p.HasSnowGround = true; p.HasMoon = true;
                     break;
 
@@ -396,8 +401,8 @@ namespace TaskbarFrostEffect
                     p.CelestialCore = System.Windows.Media.Color.FromRgb(246, 240, 255);
                     p.CelestialHalo = System.Windows.Media.Color.FromArgb(100, 186, 228, 255);
                     p.AccentGlow = System.Windows.Media.Color.FromRgb(190, 232, 255);
-                    p.AuroraA = System.Windows.Media.Color.FromArgb(65, 130, 226, 255);
-                    p.AuroraB = System.Windows.Media.Color.FromArgb(68, 240, 152, 226);
+                    p.AuroraA = System.Windows.Media.Color.FromArgb(72, 130, 226, 255);
+                    p.AuroraB = System.Windows.Media.Color.FromArgb(74, 240, 152, 226);
                     p.IsNight = true; p.HasAurora = true; p.HasSnowGround = true; p.HasMoon = true;
                     break;
 
@@ -573,12 +578,12 @@ namespace TaskbarFrostEffect
         private bool TryDrawOriginalWallpaper(DrawingContext dc, double w, double h)
         {
             var pal = GetTimeAdjustedPalette(_theme, _dayProgress);
-            var wash = new SolidColorBrush(System.Windows.Media.Color.FromArgb(26, pal.SkyMid.R, pal.SkyMid.G, pal.SkyMid.B));
+            var wash = new SolidColorBrush(System.Windows.Media.Color.FromArgb(24, pal.SkyMid.R, pal.SkyMid.G, pal.SkyMid.B));
             wash.Freeze();
             dc.DrawRectangle(wash, null, new Rect(0, 0, w, h));
 
             var topVignette = new System.Windows.Media.LinearGradientBrush(
-                System.Windows.Media.Color.FromArgb(72, 8, 12, 24),
+                System.Windows.Media.Color.FromArgb(68, 8, 12, 24),
                 System.Windows.Media.Color.FromArgb(0, 8, 12, 24),
                 new System.Windows.Point(0, 0),
                 new System.Windows.Point(0, 1));
@@ -587,7 +592,7 @@ namespace TaskbarFrostEffect
 
             var botVignette = new System.Windows.Media.LinearGradientBrush(
                 System.Windows.Media.Color.FromArgb(0, 8, 12, 24),
-                System.Windows.Media.Color.FromArgb(78, 8, 12, 24),
+                System.Windows.Media.Color.FromArgb(72, 8, 12, 24),
                 new System.Windows.Point(0, 0),
                 new System.Windows.Point(0, 1));
             botVignette.Freeze();
@@ -629,7 +634,7 @@ namespace TaskbarFrostEffect
         {
             var pal = GetTimeAdjustedPalette(_theme, _dayProgress);
 
-            // 4-stop painterly sky gradient
+            // Smooth 4-stop sky canvas
             var skyBrush = new System.Windows.Media.LinearGradientBrush();
             skyBrush.StartPoint = new System.Windows.Point(0.5, 0.0);
             skyBrush.EndPoint = new System.Windows.Point(0.5, 1.0);
@@ -640,20 +645,27 @@ namespace TaskbarFrostEffect
             skyBrush.Freeze();
             dc.DrawRectangle(skyBrush, null, new Rect(0, 0, w, h));
 
-            // Real-time orbital celestial position (Moon or Sun)
+            // Celestial bloom + inner corona + crescent moon / sun
             double celX, celY;
             ComputeCelestialPosition(w, h, pal, out celX, out celY);
             _celXCache = celX;
             _celYCache = celY;
 
-            double haloR = pal.HasMoon ? Math.Min(w, h) * 0.16 : Math.Min(w, h) * 0.24;
+            double outerR = pal.HasMoon ? Math.Min(w, h) * 0.24 : Math.Min(w, h) * 0.34;
+            var outerGlow = new RadialGradientBrush(
+                System.Windows.Media.Color.FromArgb((byte)(pal.CelestialHalo.A * 0.55), pal.CelestialHalo.R, pal.CelestialHalo.G, pal.CelestialHalo.B),
+                System.Windows.Media.Color.FromArgb(0, pal.CelestialHalo.R, pal.CelestialHalo.G, pal.CelestialHalo.B));
+            outerGlow.Freeze();
+            dc.DrawEllipse(outerGlow, null, new System.Windows.Point(celX, celY), outerR, outerR);
+
+            double haloR = pal.HasMoon ? Math.Min(w, h) * 0.13 : Math.Min(w, h) * 0.18;
             var haloBrush = new RadialGradientBrush(
                 pal.CelestialHalo,
                 System.Windows.Media.Color.FromArgb(0, pal.CelestialHalo.R, pal.CelestialHalo.G, pal.CelestialHalo.B));
             haloBrush.Freeze();
             dc.DrawEllipse(haloBrush, null, new System.Windows.Point(celX, celY), haloR, haloR);
 
-            double discR = pal.HasMoon ? 24.0 : 30.0;
+            double discR = pal.HasMoon ? 23.0 : 29.0;
             var discBrush = new SolidColorBrush(pal.CelestialCore);
             discBrush.Freeze();
             if (pal.HasMoon)
@@ -693,10 +705,10 @@ namespace TaskbarFrostEffect
         private void DrawAlpineCabinScene(DrawingContext dc, double w, double h, double groundBaseY, BackdropPalette pal)
         {
             _waterTopYCache = h;
-            DrawMountainBand(dc, w, h, groundBaseY - h * 0.26, h * 0.11, 5, 0.7, pal.FarMountain, 185);
-            DrawMountainBand(dc, w, h, groundBaseY - h * 0.18, h * 0.085, 6, 1.9, pal.MidMountain, 215);
-            DrawMountainBand(dc, w, h, groundBaseY - h * 0.11, h * 0.055, 7, 3.1, pal.NearHill, 235);
-            DrawHorizonMist(dc, w, groundBaseY - h * 0.18, h * 0.16, pal.Horizon, 72);
+            DrawMountainBand(dc, w, h, groundBaseY - h * 0.27, h * 0.115, 5, 0.7, pal.FarMountain, pal.Horizon, 195);
+            DrawMountainBand(dc, w, h, groundBaseY - h * 0.19, h * 0.088, 6, 1.9, pal.MidMountain, pal.Horizon, 222);
+            DrawMountainBand(dc, w, h, groundBaseY - h * 0.115, h * 0.056, 7, 3.1, pal.NearHill, pal.Horizon, 238);
+            DrawHorizonMist(dc, w, groundBaseY - h * 0.19, h * 0.17, pal.Horizon, 78);
             DrawDistantTreeline(dc, w, groundBaseY - 26.0, pal.TreeShadow);
             DrawForegroundSlope(dc, w, h, groundBaseY, pal);
 
@@ -708,44 +720,56 @@ namespace TaskbarFrostEffect
 
         private void DrawLakesideScene(DrawingContext dc, double w, double h, double groundBaseY, double celX, BackdropPalette pal)
         {
-            double waterTopY = groundBaseY - h * 0.13;
+            double waterTopY = groundBaseY - h * 0.14;
             _waterTopYCache = waterTopY;
 
-            DrawMountainBand(dc, w, h, waterTopY - h * 0.15, h * 0.09, 4, 1.1, pal.FarMountain, 185);
-            DrawMountainBand(dc, w, h, waterTopY - h * 0.08, h * 0.06, 5, 2.4, pal.MidMountain, 215);
+            DrawMountainBand(dc, w, h, waterTopY - h * 0.16, h * 0.095, 4, 1.1, pal.FarMountain, pal.Horizon, 195);
+            DrawMountainBand(dc, w, h, waterTopY - h * 0.085, h * 0.062, 5, 2.4, pal.MidMountain, pal.Horizon, 220);
             DrawDistantTreeline(dc, w, waterTopY - 4.0, pal.TreeShadow);
-            DrawHorizonMist(dc, w, waterTopY - h * 0.09, h * 0.11, pal.Horizon, 78);
+            DrawHorizonMist(dc, w, waterTopY - h * 0.10, h * 0.12, pal.Horizon, 82);
 
-            System.Windows.Media.Color lakeTop = LerpColor(pal.SkyLow, pal.NearHill, 0.48);
-            System.Windows.Media.Color lakeBot = LerpColor(pal.MidMountain, pal.TreeShadow, 0.55);
+            System.Windows.Media.Color lakeTop = LerpColor(pal.SkyLow, pal.Horizon, 0.42);
+            System.Windows.Media.Color lakeBot = LerpColor(pal.MidMountain, pal.TreeShadow, 0.60);
             var lakeBrush = new System.Windows.Media.LinearGradientBrush(
                 lakeTop, lakeBot,
                 new System.Windows.Point(0, 0), new System.Windows.Point(0, 1));
             lakeBrush.Freeze();
             dc.DrawRectangle(lakeBrush, null, new Rect(0, waterTopY, w, h - waterTopY));
 
+            // Mirrored mountain reflection fading downward into the water
             var refFig = new PathFigure { StartPoint = new System.Windows.Point(0, waterTopY), IsClosed = true };
-            int steps = 48;
+            int steps = 64;
             for (int i = 0; i <= steps; i++)
             {
                 double t = (double)i / steps;
                 double x = t * w;
-                double refH = Math.Abs(Math.Sin(t * Math.PI * 5 + 2.4)) * (h * 0.055) + 8.0;
+                double refH = Math.Abs(Math.Sin(t * Math.PI * 5 + 2.4)) * (h * 0.06) + 10.0;
                 refFig.Segments.Add(new LineSegment(new System.Windows.Point(x, waterTopY + refH), false));
             }
             refFig.Segments.Add(new LineSegment(new System.Windows.Point(w, waterTopY), false));
             var refGeo = new PathGeometry(new[] { refFig });
             refGeo.Freeze();
-            var refBrush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(62, pal.MidMountain.R, pal.MidMountain.G, pal.MidMountain.B));
+            var refBrush = new System.Windows.Media.LinearGradientBrush(
+                System.Windows.Media.Color.FromArgb(72, pal.MidMountain.R, pal.MidMountain.G, pal.MidMountain.B),
+                System.Windows.Media.Color.FromArgb(0, pal.MidMountain.R, pal.MidMountain.G, pal.MidMountain.B),
+                new System.Windows.Point(0, 0), new System.Windows.Point(0, 1));
             refBrush.Freeze();
             dc.DrawGeometry(refBrush, null, refGeo);
 
+            // Soft horizon waterline sheen
+            var waterRim = new System.Windows.Media.Pen(
+                new SolidColorBrush(System.Windows.Media.Color.FromArgb(65, pal.Horizon.R, pal.Horizon.G, pal.Horizon.B)), 1.0);
+            waterRim.Freeze();
+            dc.DrawLine(waterRim, new System.Windows.Point(0, waterTopY), new System.Windows.Point(w, waterTopY));
+
+            // Soft reflection light path beneath celestial body
             var pathBrush = new RadialGradientBrush(
-                System.Windows.Media.Color.FromArgb(70, pal.CelestialCore.R, pal.CelestialCore.G, pal.CelestialCore.B),
+                System.Windows.Media.Color.FromArgb(72, pal.CelestialCore.R, pal.CelestialCore.G, pal.CelestialCore.B),
                 System.Windows.Media.Color.FromArgb(0, pal.CelestialCore.R, pal.CelestialCore.G, pal.CelestialCore.B));
             pathBrush.Freeze();
-            dc.DrawEllipse(pathBrush, null, new System.Windows.Point(celX, waterTopY + (h - waterTopY) * 0.42), 54.0, (h - waterTopY) * 0.48);
+            dc.DrawEllipse(pathBrush, null, new System.Windows.Point(celX, waterTopY + (h - waterTopY) * 0.42), 68.0, (h - waterTopY) * 0.48);
 
+            // Soft sloping stone bank along bottom taskbar edge
             var shoreFig = new PathFigure { StartPoint = new System.Windows.Point(0, h), IsClosed = true };
             shoreFig.Segments.Add(new LineSegment(new System.Windows.Point(0, groundBaseY - 12.0), false));
             shoreFig.Segments.Add(new QuadraticBezierSegment(
@@ -786,11 +810,11 @@ namespace TaskbarFrostEffect
         private void DrawPavilionHillsScene(DrawingContext dc, double w, double h, double groundBaseY, BackdropPalette pal)
         {
             _waterTopYCache = h;
-            DrawInkHillsBand(dc, w, h, groundBaseY - h * 0.25, h * 0.12, 3.0, 0.5, pal.FarMountain, 172);
-            DrawHorizonMist(dc, w, groundBaseY - h * 0.22, h * 0.12, pal.Horizon, 64);
-            DrawInkHillsBand(dc, w, h, groundBaseY - h * 0.16, h * 0.085, 4.0, 1.8, pal.MidMountain, 206);
-            DrawHorizonMist(dc, w, groundBaseY - h * 0.14, h * 0.10, pal.Horizon, 74);
-            DrawInkHillsBand(dc, w, h, groundBaseY - h * 0.09, h * 0.055, 5.0, 2.9, pal.NearHill, 232);
+            DrawInkHillsBand(dc, w, h, groundBaseY - h * 0.26, h * 0.125, 3.0, 0.5, pal.FarMountain, pal.Horizon, 178);
+            DrawHorizonMist(dc, w, groundBaseY - h * 0.22, h * 0.13, pal.Horizon, 72);
+            DrawInkHillsBand(dc, w, h, groundBaseY - h * 0.165, h * 0.088, 4.0, 1.8, pal.MidMountain, pal.Horizon, 210);
+            DrawHorizonMist(dc, w, groundBaseY - h * 0.14, h * 0.11, pal.Horizon, 80);
+            DrawInkHillsBand(dc, w, h, groundBaseY - h * 0.095, h * 0.056, 5.0, 2.9, pal.NearHill, pal.Horizon, 236);
 
             DrawForegroundSlope(dc, w, h, groundBaseY, pal);
 
@@ -834,19 +858,24 @@ namespace TaskbarFrostEffect
 
         private void DrawCoastalLighthouseScene(DrawingContext dc, double w, double h, double groundBaseY, BackdropPalette pal)
         {
-            double seaTopY = groundBaseY - h * 0.13;
+            double seaTopY = groundBaseY - h * 0.135;
             _waterTopYCache = seaTopY;
 
-            DrawInkHillsBand(dc, w, h, seaTopY - h * 0.04, h * 0.045, 2.5, 0.8, pal.FarMountain, 155);
-            DrawHorizonMist(dc, w, seaTopY - h * 0.06, h * 0.08, pal.Horizon, 68);
+            DrawInkHillsBand(dc, w, h, seaTopY - h * 0.04, h * 0.048, 2.5, 0.8, pal.FarMountain, pal.Horizon, 165);
+            DrawHorizonMist(dc, w, seaTopY - h * 0.065, h * 0.085, pal.Horizon, 75);
 
-            System.Windows.Media.Color seaTop = LerpColor(pal.SkyLow, pal.MidMountain, 0.52);
+            System.Windows.Media.Color seaTop = LerpColor(pal.SkyLow, pal.Horizon, 0.38);
             System.Windows.Media.Color seaBot = LerpColor(pal.MidMountain, pal.TreeShadow, 0.65);
             var seaBrush = new System.Windows.Media.LinearGradientBrush(
                 seaTop, seaBot,
                 new System.Windows.Point(0, 0), new System.Windows.Point(0, 1));
             seaBrush.Freeze();
             dc.DrawRectangle(seaBrush, null, new Rect(0, seaTopY, w, h - seaTopY));
+
+            var seaRim = new System.Windows.Media.Pen(
+                new SolidColorBrush(System.Windows.Media.Color.FromArgb(68, pal.Horizon.R, pal.Horizon.G, pal.Horizon.B)), 1.0);
+            seaRim.Freeze();
+            dc.DrawLine(seaRim, new System.Windows.Point(0, seaTopY), new System.Windows.Point(w, seaTopY));
 
             double cliffTopY = groundBaseY - 58.0;
             var cliffFig = new PathFigure { StartPoint = new System.Windows.Point(w * 0.64, h), IsClosed = true };
@@ -858,25 +887,30 @@ namespace TaskbarFrostEffect
             cliffFig.Segments.Add(new LineSegment(new System.Windows.Point(w, h), false));
             var cliffGeo = new PathGeometry(new[] { cliffFig });
             cliffGeo.Freeze();
-            var cliffBrush = new SolidColorBrush(pal.NearHill);
+            var cliffBrush = new System.Windows.Media.LinearGradientBrush(
+                pal.NearHill, pal.TreeShadow,
+                new System.Windows.Point(0, 0), new System.Windows.Point(0, 1));
             cliffBrush.Freeze();
             dc.DrawGeometry(cliffBrush, null, cliffGeo);
 
             double lx = w * 0.82;
-            double towerTop = cliffTopY - 76.0;
-            var towerFig = new PathFigure { StartPoint = new System.Windows.Point(lx - 10.0, cliffTopY + 4.0), IsClosed = true };
+            double towerTop = cliffTopY - 78.0;
+            var towerFig = new PathFigure { StartPoint = new System.Windows.Point(lx - 10.5, cliffTopY + 4.0), IsClosed = true };
             towerFig.Segments.Add(new LineSegment(new System.Windows.Point(lx - 6.0, towerTop), false));
             towerFig.Segments.Add(new LineSegment(new System.Windows.Point(lx + 6.0, towerTop), false));
-            towerFig.Segments.Add(new LineSegment(new System.Windows.Point(lx + 10.0, cliffTopY + 4.0), false));
+            towerFig.Segments.Add(new LineSegment(new System.Windows.Point(lx + 10.5, cliffTopY + 4.0), false));
             var towerGeo = new PathGeometry(new[] { towerFig });
             towerGeo.Freeze();
-            var towerBrush = new SolidColorBrush(LerpColor(pal.GroundTop, pal.TreeShadow, 0.35));
+            var towerBrush = new System.Windows.Media.LinearGradientBrush(
+                LerpColor(pal.GroundTop, pal.Horizon, 0.35),
+                LerpColor(pal.TreeShadow, pal.MidMountain, 0.45),
+                new System.Windows.Point(0, 0), new System.Windows.Point(1, 0.8));
             towerBrush.Freeze();
             dc.DrawGeometry(towerBrush, null, towerGeo);
 
             var darkBrush = new SolidColorBrush(pal.TreeShadow);
             darkBrush.Freeze();
-            dc.DrawRectangle(darkBrush, null, new Rect(lx - 8.0, towerTop - 3.0, 16.0, 3.0));
+            dc.DrawRectangle(darkBrush, null, new Rect(lx - 8.5, towerTop - 3.0, 17.0, 3.0));
             dc.DrawEllipse(darkBrush, null, new System.Windows.Point(lx, towerTop - 13.0), 7.5, 4.5);
 
             _landmarkXCache = lx;
@@ -924,51 +958,87 @@ namespace TaskbarFrostEffect
 
         private static void DrawInkHillsBand(
             DrawingContext dc, double w, double h, double baseY, double amp, double waves, double phase,
-            System.Windows.Media.Color fillColor, byte alpha)
+            System.Windows.Media.Color fillColor, System.Windows.Media.Color mistColor, byte alpha)
         {
-            var fig = new PathFigure { StartPoint = new System.Windows.Point(0, h), IsClosed = true };
-            fig.Segments.Add(new LineSegment(new System.Windows.Point(0, baseY), false));
-            int steps = 64;
+            var fillFig = new PathFigure { StartPoint = new System.Windows.Point(0, h), IsClosed = true };
+            fillFig.Segments.Add(new LineSegment(new System.Windows.Point(0, baseY), false));
+            var rimFig = new PathFigure { StartPoint = new System.Windows.Point(0, baseY), IsClosed = false };
+            int steps = 96;
             for (int i = 1; i <= steps; i++)
             {
                 double t = (double)i / steps;
                 double x = t * w;
                 double s1 = 0.5 + 0.5 * Math.Sin(t * Math.PI * waves + phase);
                 double y = baseY - Math.Pow(s1, 1.55) * amp - (0.5 + 0.5 * Math.Cos(t * Math.PI * (waves + 1.0) - phase)) * (amp * 0.25);
-                fig.Segments.Add(new LineSegment(new System.Windows.Point(x, y), false));
+                var pt = new System.Windows.Point(x, y);
+                fillFig.Segments.Add(new LineSegment(pt, false));
+                rimFig.Segments.Add(new LineSegment(pt, true));
             }
-            fig.Segments.Add(new LineSegment(new System.Windows.Point(w, h), false));
-            var geo = new PathGeometry(new[] { fig });
+            fillFig.Segments.Add(new LineSegment(new System.Windows.Point(w, h), false));
+            var geo = new PathGeometry(new[] { fillFig });
             geo.Freeze();
 
-            var brush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(alpha, fillColor.R, fillColor.G, fillColor.B));
+            System.Windows.Media.Color bottomTint = LerpColor(fillColor, mistColor, 0.52);
+            var brush = new System.Windows.Media.LinearGradientBrush(
+                System.Windows.Media.Color.FromArgb(alpha, fillColor.R, fillColor.G, fillColor.B),
+                System.Windows.Media.Color.FromArgb(alpha, bottomTint.R, bottomTint.G, bottomTint.B),
+                new System.Windows.Point(0, 0),
+                new System.Windows.Point(0, 1));
             brush.Freeze();
             dc.DrawGeometry(brush, null, geo);
+
+            var rimGeo = new PathGeometry(new[] { rimFig });
+            rimGeo.Freeze();
+            var rimCol = LerpColor(fillColor, mistColor, 0.65);
+            var rimPen = new System.Windows.Media.Pen(
+                new SolidColorBrush(System.Windows.Media.Color.FromArgb(52, rimCol.R, rimCol.G, rimCol.B)), 0.9);
+            rimPen.Freeze();
+            dc.DrawGeometry(null, rimPen, rimGeo);
         }
 
         private static void DrawMountainBand(
             DrawingContext dc, double w, double h, double baseY, double amp, int peaks, double phase,
-            System.Windows.Media.Color fillColor, byte alpha)
+            System.Windows.Media.Color fillColor, System.Windows.Media.Color mistColor, byte alpha)
         {
-            var fig = new PathFigure { StartPoint = new System.Windows.Point(0, h), IsClosed = true };
-            fig.Segments.Add(new LineSegment(new System.Windows.Point(0, baseY), false));
-            int steps = 72;
+            var fillFig = new PathFigure { StartPoint = new System.Windows.Point(0, h), IsClosed = true };
+            fillFig.Segments.Add(new LineSegment(new System.Windows.Point(0, baseY), false));
+            var rimFig = new PathFigure { StartPoint = new System.Windows.Point(0, baseY), IsClosed = false };
+            int steps = 96;
             for (int i = 1; i <= steps; i++)
             {
                 double t = (double)i / steps;
                 double x = t * w;
-                double y = baseY
-                    - Math.Abs(Math.Sin(t * Math.PI * peaks + phase)) * amp
-                    - Math.Sin(t * Math.PI * (peaks * 0.5 + 1.0) + phase * 1.7) * (amp * 0.35);
-                fig.Segments.Add(new LineSegment(new System.Windows.Point(x, y), false));
+                double hWave =
+                    0.50 * Math.Sin(t * Math.PI * (peaks * 0.72) + phase) +
+                    0.28 * Math.Sin(t * Math.PI * (peaks * 1.45) + phase * 1.63) +
+                    0.15 * Math.Cos(t * Math.PI * (peaks * 2.65) - phase * 0.87) +
+                    0.07 * Math.Sin(t * Math.PI * (peaks * 4.40) + phase * 2.15);
+                double ridge = (hWave * 0.5 + 0.5);
+                double y = baseY - Math.Pow(Math.Max(0.0, ridge), 1.25) * amp * 1.25;
+                var pt = new System.Windows.Point(x, y);
+                fillFig.Segments.Add(new LineSegment(pt, false));
+                rimFig.Segments.Add(new LineSegment(pt, true));
             }
-            fig.Segments.Add(new LineSegment(new System.Windows.Point(w, h), false));
-            var geo = new PathGeometry(new[] { fig });
+            fillFig.Segments.Add(new LineSegment(new System.Windows.Point(w, h), false));
+            var geo = new PathGeometry(new[] { fillFig });
             geo.Freeze();
 
-            var brush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(alpha, fillColor.R, fillColor.G, fillColor.B));
+            System.Windows.Media.Color bottomTint = LerpColor(fillColor, mistColor, 0.48);
+            var brush = new System.Windows.Media.LinearGradientBrush(
+                System.Windows.Media.Color.FromArgb(alpha, fillColor.R, fillColor.G, fillColor.B),
+                System.Windows.Media.Color.FromArgb(alpha, bottomTint.R, bottomTint.G, bottomTint.B),
+                new System.Windows.Point(0, 0),
+                new System.Windows.Point(0, 1));
             brush.Freeze();
             dc.DrawGeometry(brush, null, geo);
+
+            var rimGeo = new PathGeometry(new[] { rimFig });
+            rimGeo.Freeze();
+            var rimCol = LerpColor(fillColor, mistColor, 0.72);
+            var rimPen = new System.Windows.Media.Pen(
+                new SolidColorBrush(System.Windows.Media.Color.FromArgb(56, rimCol.R, rimCol.G, rimCol.B)), 0.9);
+            rimPen.Freeze();
+            dc.DrawGeometry(null, rimPen, rimGeo);
         }
 
         private static void DrawDistantTreeline(DrawingContext dc, double w, double baseY, System.Windows.Media.Color treeCol)
@@ -979,11 +1049,11 @@ namespace TaskbarFrostEffect
             int idx = 0;
             while (x < w + 24.0)
             {
-                double step = 11.0 + (idx % 3) * 5.0;
-                double tipH = 10.0 + ((idx * 17) % 19);
-                double ridgeY = baseY - Math.Sin(x * 0.004) * 8.0;
+                double step = 12.0 + (idx % 4) * 4.0;
+                double tipH = 7.0 + ((idx * 13) % 13);
+                double ridgeY = baseY - Math.Sin(x * 0.0045) * 9.0;
                 fig.Segments.Add(new LineSegment(new System.Windows.Point(x + step * 0.5, ridgeY - tipH), false));
-                fig.Segments.Add(new LineSegment(new System.Windows.Point(x + step, ridgeY + 4.0), false));
+                fig.Segments.Add(new LineSegment(new System.Windows.Point(x + step, ridgeY + 3.5), false));
                 x += step;
                 idx++;
             }
@@ -991,7 +1061,7 @@ namespace TaskbarFrostEffect
             var geo = new PathGeometry(new[] { fig });
             geo.Freeze();
 
-            var brush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(205, treeCol.R, treeCol.G, treeCol.B));
+            var brush = new SolidColorBrush(System.Windows.Media.Color.FromArgb(165, treeCol.R, treeCol.G, treeCol.B));
             brush.Freeze();
             dc.DrawGeometry(brush, null, geo);
         }
@@ -1007,10 +1077,10 @@ namespace TaskbarFrostEffect
             double top = groundY - cabH;
 
             var warmGround = new RadialGradientBrush(
-                System.Windows.Media.Color.FromArgb(95, 255, 206, 118),
+                System.Windows.Media.Color.FromArgb(88, 255, 206, 118),
                 System.Windows.Media.Color.FromArgb(0, 255, 192, 92));
             warmGround.Freeze();
-            dc.DrawEllipse(warmGround, null, new System.Windows.Point(cx, groundY + 4.0), 68.0, 22.0);
+            dc.DrawEllipse(warmGround, null, new System.Windows.Point(cx, groundY + 4.0), 76.0, 26.0);
 
             var chimBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(86, 72, 74));
             chimBrush.Freeze();
@@ -1056,7 +1126,7 @@ namespace TaskbarFrostEffect
             {
                 var c = _clouds[i];
                 c.X += c.Speed * dt;
-                if (c.X - c.Width > _logicalW + 60.0) c.X = -c.Width - 60.0;
+                if (c.X - c.Width > _logicalW + 100.0) c.X = -c.Width - 100.0;
                 _clouds[i] = c;
             }
 
@@ -1065,16 +1135,16 @@ namespace TaskbarFrostEffect
                 _smokeSpawnTimer -= dt;
                 if (_smokeSpawnTimer <= 0.0)
                 {
-                    _smokeSpawnTimer = 0.55 + _rng.NextDouble() * 0.45;
+                    _smokeSpawnTimer = 0.45 + _rng.NextDouble() * 0.40;
                     _smokePuffs.Add(new SmokePuff
                     {
                         X = _cabinXCache + 16.0 + (_rng.NextDouble() - 0.5) * 3.0,
                         Y = _cabinChimneyYCache - 2.0,
-                        Vx = 4.0 + _rng.NextDouble() * 5.0,
-                        Vy = -(14.0 + _rng.NextDouble() * 8.0),
-                        Radius = 3.2 + _rng.NextDouble() * 1.8,
+                        Vx = 3.5 + _rng.NextDouble() * 4.5,
+                        Vy = -(13.0 + _rng.NextDouble() * 7.0),
+                        Radius = 4.2 + _rng.NextDouble() * 2.2,
                         Life = 0.0,
-                        MaxLife = 3.6 + _rng.NextDouble() * 1.4
+                        MaxLife = 4.2 + _rng.NextDouble() * 1.4
                     });
                 }
             }
@@ -1088,16 +1158,16 @@ namespace TaskbarFrostEffect
                     _smokePuffs.RemoveAt(i);
                     continue;
                 }
-                s.X += (s.Vx + _windForce * 0.35) * dt;
+                s.X += (s.Vx + _windForce * 0.38 + Math.Sin(_time * 1.2 + i) * 2.5) * dt;
                 s.Y += s.Vy * dt;
-                s.Radius += 3.2 * dt;
+                s.Radius += 3.6 * dt;
                 _smokePuffs[i] = s;
             }
 
             if (_backdropStyle == DesktopBackdropStyle.ScenicSeasonal &&
                 (_sceneVariant == DesktopSceneVariant.LakesideReflection || _sceneVariant == DesktopSceneVariant.CoastalLighthouse))
             {
-                double spawnInterval = (_theme == VisualTheme.RainRipples) ? 0.22 : 1.15;
+                double spawnInterval = (_theme == VisualTheme.RainRipples) ? 0.24 : 1.35;
                 _rippleSpawnTimer -= dt;
                 if (_rippleSpawnTimer <= 0.0 && _waterTopYCache > 10.0 && _waterTopYCache < _logicalH - _taskbarMarginBottom - 16.0)
                 {
@@ -1110,7 +1180,7 @@ namespace TaskbarFrostEffect
                         Radius = 2.0,
                         MaxRadius = 18.0 + _rng.NextDouble() * 20.0,
                         Life = 0.0,
-                        MaxLife = 1.4 + _rng.NextDouble() * 0.8
+                        MaxLife = 1.6 + _rng.NextDouble() * 0.9
                     });
                 }
             }
@@ -1132,55 +1202,61 @@ namespace TaskbarFrostEffect
         {
             var pal = GetTimeAdjustedPalette(_theme, _dayProgress);
 
+            // Smooth 36-segment silky aurora curtains
             if (pal.HasAurora && _backdropStyle == DesktopBackdropStyle.ScenicSeasonal)
             {
                 for (int band = 0; band < 3; band++)
                 {
-                    double phase = _time * (0.28 + band * 0.09) + band * 2.1;
-                    double baseY = h * (0.14 + band * 0.07);
+                    double phase = _time * (0.22 + band * 0.08) + band * 2.1;
+                    double baseY = h * (0.14 + band * 0.075);
                     var c1 = (band % 2 == 0) ? pal.AuroraA : pal.AuroraB;
-                    var fig = new PathFigure { StartPoint = new System.Windows.Point(0, baseY + 60.0), IsClosed = true };
-                    int segs = 12;
+                    var fig = new PathFigure { StartPoint = new System.Windows.Point(0, baseY + 66.0), IsClosed = true };
+                    int segs = 36;
                     for (int s = 0; s <= segs; s++)
                     {
                         double t = (double)s / segs;
                         double x = t * w;
-                        double y = baseY + Math.Sin(t * 5.2 + phase) * 28.0 + Math.Cos(t * 2.7 - phase * 0.7) * 16.0;
-                        fig.Segments.Add(new LineSegment(new System.Windows.Point(x, y - 48.0), false));
+                        double fold = Math.Sin(t * 9.0 + phase * 0.8) * 10.0;
+                        double y = baseY + Math.Sin(t * 4.8 + phase) * 28.0 + Math.Cos(t * 2.5 - phase * 0.65) * 16.0 + fold;
+                        fig.Segments.Add(new LineSegment(new System.Windows.Point(x, y - 54.0), false));
                     }
                     for (int s = segs; s >= 0; s--)
                     {
                         double t = (double)s / segs;
                         double x = t * w;
-                        double y = baseY + Math.Sin(t * 5.2 + phase) * 28.0 + Math.Cos(t * 2.7 - phase * 0.7) * 16.0;
-                        fig.Segments.Add(new LineSegment(new System.Windows.Point(x, y + 48.0), false));
+                        double fold = Math.Sin(t * 9.0 + phase * 0.8) * 10.0;
+                        double y = baseY + Math.Sin(t * 4.8 + phase) * 28.0 + Math.Cos(t * 2.5 - phase * 0.65) * 16.0 + fold;
+                        fig.Segments.Add(new LineSegment(new System.Windows.Point(x, y + 54.0), false));
                     }
                     var geo = new PathGeometry(new[] { fig });
                     geo.Freeze();
 
-                    byte a = (byte)(c1.A * (0.45 + 0.25 * Math.Sin(_time * 0.7 + band)));
-                    var aurBrush = new System.Windows.Media.LinearGradientBrush(
-                        System.Windows.Media.Color.FromArgb(0, c1.R, c1.G, c1.B),
-                        System.Windows.Media.Color.FromArgb(a, c1.R, c1.G, c1.B),
-                        new System.Windows.Point(0, 1),
-                        new System.Windows.Point(0, 0));
+                    byte a = (byte)(c1.A * (0.50 + 0.25 * Math.Sin(_time * 0.55 + band)));
+                    var aurBrush = new System.Windows.Media.LinearGradientBrush();
+                    aurBrush.StartPoint = new System.Windows.Point(0, 1);
+                    aurBrush.EndPoint = new System.Windows.Point(0, 0);
+                    aurBrush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, c1.R, c1.G, c1.B), 0.0));
+                    aurBrush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(a, c1.R, c1.G, c1.B), 0.45));
+                    aurBrush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb((byte)(a * 0.45), c1.R, c1.G, c1.B), 0.78));
+                    aurBrush.GradientStops.Add(new GradientStop(System.Windows.Media.Color.FromArgb(0, c1.R, c1.G, c1.B), 1.0));
                     aurBrush.Freeze();
                     dc.DrawGeometry(aurBrush, null, geo);
                 }
             }
 
+            // Volumetric sunbeams on open daytime scenic themes
             if (!pal.IsNight && _backdropStyle == DesktopBackdropStyle.ScenicSeasonal &&
                 _theme != VisualTheme.RainRipples && _theme != VisualTheme.CloudyMist)
             {
                 for (int ray = 0; ray < 3; ray++)
                 {
-                    double pulse = 0.5 + 0.5 * Math.Sin(_time * 0.35 + ray * 1.9);
-                    byte rayA = ClampByte((int)(18.0 * pulse + 6.0));
-                    double angleDeg = 22.0 + ray * 19.0 + Math.Sin(_time * 0.12 + ray) * 4.0;
+                    double pulse = 0.5 + 0.5 * Math.Sin(_time * 0.30 + ray * 1.9);
+                    byte rayA = ClampByte((int)(16.0 * pulse + 5.0));
+                    double angleDeg = 22.0 + ray * 19.0 + Math.Sin(_time * 0.11 + ray) * 4.0;
                     double rad = angleDeg * Math.PI / 180.0;
                     double reach = h * 0.85;
                     double tipX1 = _celXCache - Math.Sin(rad) * reach;
-                    double tipX2 = tipX1 - 120.0 - ray * 40.0;
+                    double tipX2 = tipX1 - 135.0 - ray * 42.0;
                     double tipY = _celYCache + Math.Cos(rad) * reach;
 
                     var rayFig = new PathFigure { StartPoint = new System.Windows.Point(_celXCache, _celYCache), IsClosed = true };
@@ -1199,128 +1275,165 @@ namespace TaskbarFrostEffect
                 }
             }
 
+            // Tinted twinkling stars with soft cross-glint on brightest stars
             if (pal.IsNight)
             {
                 for (int i = 0; i < _bgStars.Count; i++)
                 {
                     var st = _bgStars[i];
-                    double tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.Sin(_time * st.Speed + st.Phase));
-                    byte a = ClampByte((int)(tw * (_backdropStyle == DesktopBackdropStyle.ScenicSeasonal ? 220 : 165)));
+                    double tw = 0.30 + 0.70 * (0.5 + 0.5 * Math.Sin(_time * st.Speed + st.Phase));
+                    byte a = ClampByte((int)(tw * (_backdropStyle == DesktopBackdropStyle.ScenicSeasonal ? 215 : 155)));
                     if (a < 18) continue;
-                    var sb = new SolidColorBrush(System.Windows.Media.Color.FromArgb(a, 245, 250, 255));
+
+                    System.Windows.Media.Color sc =
+                        st.ColorIdx == 0 ? System.Windows.Media.Color.FromArgb(a, 245, 250, 255) :
+                        st.ColorIdx == 1 ? System.Windows.Media.Color.FromArgb(a, 255, 240, 212) :
+                        st.ColorIdx == 2 ? System.Windows.Media.Color.FromArgb(a, 206, 232, 255) :
+                                           System.Windows.Media.Color.FromArgb(a, 248, 224, 245);
+
+                    var pt = new System.Windows.Point(st.XNorm * w, st.YNorm * h);
+                    if (st.IsBright)
+                    {
+                        var halo = new RadialGradientBrush(
+                            System.Windows.Media.Color.FromArgb((byte)(a * 0.55), sc.R, sc.G, sc.B),
+                            System.Windows.Media.Color.FromArgb(0, sc.R, sc.G, sc.B));
+                        halo.Freeze();
+                        dc.DrawEllipse(halo, null, pt, st.Size * 3.0, st.Size * 3.0);
+                    }
+                    var sb = new SolidColorBrush(sc);
                     sb.Freeze();
-                    dc.DrawEllipse(sb, null, new System.Windows.Point(st.XNorm * w, st.YNorm * h), st.Size, st.Size);
+                    dc.DrawEllipse(sb, null, pt, st.Size, st.Size);
                 }
             }
 
+            // Feathered soft mist clouds tinted harmoniously with horizon
             if (!pal.IsNight && _backdropStyle == DesktopBackdropStyle.ScenicSeasonal)
             {
+                System.Windows.Media.Color cloudTint = LerpColor(pal.Horizon, System.Windows.Media.Colors.White, 0.45);
                 for (int i = 0; i < _clouds.Count; i++)
                 {
                     var c = _clouds[i];
-                    var cb = new SolidColorBrush(System.Windows.Media.Color.FromArgb(c.Alpha, 255, 252, 248));
+                    var cb = new RadialGradientBrush(
+                        System.Windows.Media.Color.FromArgb(c.Alpha, cloudTint.R, cloudTint.G, cloudTint.B),
+                        System.Windows.Media.Color.FromArgb(0, cloudTint.R, cloudTint.G, cloudTint.B));
                     cb.Freeze();
                     double cy = c.YNorm * h;
-                    dc.DrawEllipse(cb, null, new System.Windows.Point(c.X, cy), c.Width * 0.5, c.Height * 0.5);
-                    dc.DrawEllipse(cb, null, new System.Windows.Point(c.X - c.Width * 0.25, cy + 4.0), c.Width * 0.32, c.Height * 0.42);
-                    dc.DrawEllipse(cb, null, new System.Windows.Point(c.X + c.Width * 0.24, cy + 3.0), c.Width * 0.34, c.Height * 0.44);
+                    dc.DrawEllipse(cb, null, new System.Windows.Point(c.X, cy), c.Width * 0.58, c.Height * 0.58);
+                    dc.DrawEllipse(cb, null, new System.Windows.Point(c.X - c.Width * 0.24, cy + 5.0), c.Width * 0.36, c.Height * 0.46);
+                    dc.DrawEllipse(cb, null, new System.Windows.Point(c.X + c.Width * 0.25, cy + 4.0), c.Width * 0.38, c.Height * 0.48);
                 }
             }
 
+            // Scene-specific live volumetric lighting & water reflections
             if (_backdropStyle == DesktopBackdropStyle.ScenicSeasonal)
             {
-                double mistShift = Math.Sin(_time * 0.16) * 40.0;
+                double mistShift = Math.Sin(_time * 0.14) * 55.0;
+                double mistShift2 = Math.Cos(_time * 0.11 + 1.2) * 45.0;
                 var valleyMist = new RadialGradientBrush(
-                    System.Windows.Media.Color.FromArgb(24, pal.Horizon.R, pal.Horizon.G, pal.Horizon.B),
+                    System.Windows.Media.Color.FromArgb(26, pal.Horizon.R, pal.Horizon.G, pal.Horizon.B),
                     System.Windows.Media.Color.FromArgb(0, pal.Horizon.R, pal.Horizon.G, pal.Horizon.B));
                 valleyMist.Freeze();
-                dc.DrawEllipse(valleyMist, null, new System.Windows.Point(w * 0.38 + mistShift, h - _taskbarMarginBottom - h * 0.11), w * 0.34, h * 0.045);
+                dc.DrawEllipse(valleyMist, null, new System.Windows.Point(w * 0.34 + mistShift, h - _taskbarMarginBottom - h * 0.12), w * 0.36, h * 0.055);
+                dc.DrawEllipse(valleyMist, null, new System.Windows.Point(w * 0.68 + mistShift2, h - _taskbarMarginBottom - h * 0.08), w * 0.30, h * 0.042);
 
                 if (_sceneVariant == DesktopSceneVariant.AlpineCabin && _hasCabinLandmark && _cabinXCache > 10.0)
                 {
-                    double pulse = 0.72 + 0.28 * Math.Sin(_time * 1.9);
+                    double pulse = 0.72 + 0.28 * Math.Sin(_time * 1.6);
                     var glow = new RadialGradientBrush(
                         System.Windows.Media.Color.FromArgb(ClampByte((int)(78 * pulse)), 255, 212, 118),
                         System.Windows.Media.Color.FromArgb(0, 255, 198, 92));
                     glow.Freeze();
-                    dc.DrawEllipse(glow, null, new System.Windows.Point(_cabinXCache, _cabinChimneyYCache + 26.0), 42.0, 24.0);
+                    dc.DrawEllipse(glow, null, new System.Windows.Point(_cabinXCache, _cabinChimneyYCache + 26.0), 48.0, 28.0);
 
                     for (int i = 0; i < _smokePuffs.Count; i++)
                     {
                         var s = _smokePuffs[i];
                         double norm = s.Life / s.MaxLife;
-                        byte a = ClampByte((int)((1.0 - norm) * 78.0));
-                        if (a <= 4) continue;
-                        var sb = new SolidColorBrush(System.Windows.Media.Color.FromArgb(a, 236, 244, 252));
+                        byte a = ClampByte((int)((1.0 - norm) * 68.0 * Math.Sin(Math.Min(1.0, norm * 4.0) * Math.PI * 0.5)));
+                        if (a <= 3) continue;
+                        var sb = new RadialGradientBrush(
+                            System.Windows.Media.Color.FromArgb(a, 236, 244, 252),
+                            System.Windows.Media.Color.FromArgb(0, 236, 244, 252));
                         sb.Freeze();
-                        dc.DrawEllipse(sb, null, new System.Windows.Point(s.X, s.Y), s.Radius, s.Radius * 0.85);
+                        dc.DrawEllipse(sb, null, new System.Windows.Point(s.X, s.Y), s.Radius * 1.45, s.Radius * 1.25);
                     }
                 }
                 else if (_sceneVariant == DesktopSceneVariant.PavilionHills && _landmarkXCache > 10.0)
                 {
-                    double pulse = 0.72 + 0.28 * Math.Sin(_time * 2.1);
+                    double pulse = 0.72 + 0.28 * Math.Sin(_time * 1.8);
                     var glow = new RadialGradientBrush(
                         System.Windows.Media.Color.FromArgb(ClampByte((int)(96 * pulse)), pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B),
                         System.Windows.Media.Color.FromArgb(0, pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B));
                     glow.Freeze();
-                    dc.DrawEllipse(glow, null, new System.Windows.Point(_landmarkXCache, _landmarkYCache), 38.0, 28.0);
+                    dc.DrawEllipse(glow, null, new System.Windows.Point(_landmarkXCache, _landmarkYCache), 42.0, 30.0);
                 }
                 else if (_sceneVariant == DesktopSceneVariant.CoastalLighthouse && _landmarkXCache > 10.0)
                 {
-                    double sweepAngle = Math.Sin(_time * 0.52) * 0.85;
-                    double beamLen = w * 0.62;
+                    // 3-layer soft volumetric rotating lighthouse beam
+                    double rawWave = Math.Sin(_time * 0.42);
+                    double sweepAngle = rawWave * 0.78;
+                    double beamLen = w * 0.64;
                     double bx = _landmarkXCache - Math.Cos(sweepAngle * 0.35) * beamLen;
-                    double by = _landmarkYCache + Math.Sin(sweepAngle) * (beamLen * 0.36);
-                    var beamFig = new PathFigure { StartPoint = new System.Windows.Point(_landmarkXCache, _landmarkYCache), IsClosed = true };
-                    beamFig.Segments.Add(new LineSegment(new System.Windows.Point(bx, by - 54.0), false));
-                    beamFig.Segments.Add(new LineSegment(new System.Windows.Point(bx, by + 54.0), false));
-                    var beamGeo = new PathGeometry(new[] { beamFig });
-                    beamGeo.Freeze();
+                    double by = _landmarkYCache + Math.Sin(sweepAngle) * (beamLen * 0.34);
 
-                    var beamBrush = new System.Windows.Media.LinearGradientBrush(
-                        System.Windows.Media.Color.FromArgb(72, pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B),
-                        System.Windows.Media.Color.FromArgb(0, pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B),
-                        new System.Windows.Point(1.0, 0.5),
-                        new System.Windows.Point(0.0, 0.5));
-                    beamBrush.Freeze();
-                    dc.DrawGeometry(beamBrush, null, beamGeo);
+                    for (int layer = 0; layer < 3; layer++)
+                    {
+                        double spreadHalf = 34.0 + layer * 32.0;
+                        byte rootA = (byte)(layer == 0 ? 64 : (layer == 1 ? 34 : 16));
+                        var beamFig = new PathFigure { StartPoint = new System.Windows.Point(_landmarkXCache, _landmarkYCache), IsClosed = true };
+                        beamFig.Segments.Add(new LineSegment(new System.Windows.Point(bx, by - spreadHalf), false));
+                        beamFig.Segments.Add(new LineSegment(new System.Windows.Point(bx, by + spreadHalf), false));
+                        var beamGeo = new PathGeometry(new[] { beamFig });
+                        beamGeo.Freeze();
 
-                    double haloPulse = 0.75 + 0.25 * Math.Sin(_time * 2.6);
+                        var beamBrush = new System.Windows.Media.LinearGradientBrush(
+                            System.Windows.Media.Color.FromArgb(rootA, pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B),
+                            System.Windows.Media.Color.FromArgb(0, pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B),
+                            new System.Windows.Point(1.0, 0.5),
+                            new System.Windows.Point(0.0, 0.5));
+                        beamBrush.Freeze();
+                        dc.DrawGeometry(beamBrush, null, beamGeo);
+                    }
+
+                    double haloPulse = 0.75 + 0.25 * Math.Sin(_time * 2.2);
                     var bulb = new RadialGradientBrush(
-                        System.Windows.Media.Color.FromArgb(ClampByte((int)(120 * haloPulse)), pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B),
+                        System.Windows.Media.Color.FromArgb(ClampByte((int)(125 * haloPulse)), pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B),
                         System.Windows.Media.Color.FromArgb(0, pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B));
                     bulb.Freeze();
-                    dc.DrawEllipse(bulb, null, new System.Windows.Point(_landmarkXCache, _landmarkYCache), 34.0, 34.0);
+                    dc.DrawEllipse(bulb, null, new System.Windows.Point(_landmarkXCache, _landmarkYCache), 38.0, 38.0);
                 }
 
+                // Soft feathered water glints + ripples for Lakeside and Coastal variants
                 if (_sceneVariant == DesktopSceneVariant.LakesideReflection || _sceneVariant == DesktopSceneVariant.CoastalLighthouse)
                 {
                     if (_sceneVariant == DesktopSceneVariant.LakesideReflection && _landmarkXCache > 10.0)
                     {
-                        double lPulse = 0.75 + 0.25 * Math.Sin(_time * 2.4);
+                        double lPulse = 0.75 + 0.25 * Math.Sin(_time * 2.0);
                         var pierGlow = new RadialGradientBrush(
                             System.Windows.Media.Color.FromArgb(ClampByte((int)(78 * lPulse)), pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B),
                             System.Windows.Media.Color.FromArgb(0, pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B));
                         pierGlow.Freeze();
-                        dc.DrawEllipse(pierGlow, null, new System.Windows.Point(_landmarkXCache, _landmarkYCache), 26.0, 18.0);
+                        dc.DrawEllipse(pierGlow, null, new System.Windows.Point(_landmarkXCache, _landmarkYCache), 30.0, 20.0);
+                        dc.DrawEllipse(pierGlow, null, new System.Windows.Point(_landmarkXCache, _landmarkYCache + 34.0), 18.0, 9.0);
                     }
 
                     double waterBot = h - _taskbarMarginBottom - 10.0;
                     if (waterBot > _waterTopYCache + 12.0)
                     {
-                        for (int g = 0; g < 10; g++)
+                        for (int g = 0; g < 12; g++)
                         {
-                            double t = (g + 0.5) / 10.0;
+                            double t = (g + 0.5) / 12.0;
                             double gy = _waterTopYCache + 8.0 + t * (waterBot - _waterTopYCache - 14.0);
-                            double spread = (14.0 + t * 54.0);
-                            double gx = _celXCache + Math.Sin(_time * (1.4 + g * 0.19) + g) * spread;
-                            double len = 14.0 + Math.Cos(_time * 1.1 + g) * 8.0;
-                            byte ga = ClampByte((int)((0.45 + 0.45 * Math.Sin(_time * 2.1 + g * 1.3)) * 88.0));
-                            var gp = new System.Windows.Media.Pen(
-                                new SolidColorBrush(System.Windows.Media.Color.FromArgb(ga, pal.CelestialCore.R, pal.CelestialCore.G, pal.CelestialCore.B)),
-                                1.2 + t * 0.8);
-                            gp.Freeze();
-                            dc.DrawLine(gp, new System.Windows.Point(gx - len, gy), new System.Windows.Point(gx + len, gy));
+                            double spread = 12.0 + t * 52.0;
+                            double gx = _celXCache + Math.Sin(_time * (1.1 + g * 0.16) + g) * spread;
+                            double rx = 16.0 + t * 18.0 + Math.Cos(_time * 0.9 + g) * 6.0;
+                            double ry = 2.0 + t * 2.2;
+                            byte ga = ClampByte((int)((0.40 + 0.48 * Math.Sin(_time * 1.7 + g * 1.3)) * 78.0));
+                            var gb = new RadialGradientBrush(
+                                System.Windows.Media.Color.FromArgb(ga, pal.CelestialCore.R, pal.CelestialCore.G, pal.CelestialCore.B),
+                                System.Windows.Media.Color.FromArgb(0, pal.CelestialCore.R, pal.CelestialCore.G, pal.CelestialCore.B));
+                            gb.Freeze();
+                            dc.DrawEllipse(gb, null, new System.Windows.Point(gx, gy), rx, ry);
                         }
 
                         for (int i = 0; i < _waterRipples.Count; i++)
@@ -1328,13 +1441,13 @@ namespace TaskbarFrostEffect
                             var r = _waterRipples[i];
                             double pNorm = r.Life / r.MaxLife;
                             double rad = r.Radius + pNorm * r.MaxRadius;
-                            byte ra = ClampByte((int)((1.0 - pNorm) * 85.0));
+                            byte ra = ClampByte((int)((1.0 - pNorm) * 75.0));
                             if (ra <= 4) continue;
                             var rp = new System.Windows.Media.Pen(
                                 new SolidColorBrush(System.Windows.Media.Color.FromArgb(ra, pal.AccentGlow.R, pal.AccentGlow.G, pal.AccentGlow.B)),
-                                1.0);
+                                0.95);
                             rp.Freeze();
-                            dc.DrawEllipse(null, rp, new System.Windows.Point(r.X, r.Y), rad, rad * 0.28);
+                            dc.DrawEllipse(null, rp, new System.Windows.Point(r.X, r.Y), rad, rad * 0.26);
                         }
                     }
                 }
