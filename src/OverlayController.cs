@@ -23,14 +23,11 @@ namespace TaskbarFrostEffect
         private DesktopWallpaperWindow _desktopWindow;
         private NotifyIcon _trayIcon;
         private ToolStripMenuItem _toggleItem;
-        private ToolStripMenuItem _walkerItem;
         private ToolStripMenuItem _desktopModeLayerItem;
         private ToolStripMenuItem _desktopModeStrictItem;
         private ToolStripMenuItem _desktopModeOffItem;
         private ToolStripMenuItem _backdropScenicItem;
         private ToolStripMenuItem _backdropOriginalItem;
-        private ToolStripMenuItem _topGarlandItem;
-        private ToolStripMenuItem _sideTreesItem;
         private ToolStripMenuItem _statusItem;
         private ToolStripMenuItem _solarWeatherItem;
         private ToolStripMenuItem _weatherOverrideItem;
@@ -48,7 +45,7 @@ namespace TaskbarFrostEffect
         private bool _weatherOverrideEnabled = true;
         private int _dailyRollOffset = 0;
         private int _lastCheckedDay = -1;
-        private int _lastCheckedSlot = -1;
+        private int _lastCheckedMicroSlot = -1;
         private readonly Random _rng = new Random();
 
         private const string AppName = "TaskbarFrostEffect";
@@ -147,7 +144,7 @@ namespace TaskbarFrostEffect
             menu.Items.Add(_solarWeatherItem);
             menu.Items.Add(new ToolStripSeparator());
 
-            _toggleItem = new ToolStripMenuItem("启用特效 (Enabled)", null, (s, e) =>
+            _toggleItem = new ToolStripMenuItem("启用装饰特效 (Enabled)", null, (s, e) =>
             {
                 bool next = !_window.IsEffectEnabled;
                 _window.IsEffectEnabled = next;
@@ -159,51 +156,25 @@ namespace TaskbarFrostEffect
             { Checked = true };
             menu.Items.Add(_toggleItem);
 
-            _walkerItem = new ToolStripMenuItem("任务栏散步小人与圣诞雪橇 (Walker & Sleigh)", null, (s, e) =>
-            {
-                bool next = !_window.IsWalkerEnabled;
-                _window.IsWalkerEnabled = next;
-                _walkerItem.Checked = next;
-            })
-            { Checked = true };
-            menu.Items.Add(_walkerItem);
+            menu.Items.Add(new ToolStripMenuItem("换一幅风景 (Next Look)", null, (s, e) => NextDailyStyle()));
 
-            var desktopMenu = new ToolStripMenuItem("全屏桌面壁纸与动画 (Desktop Scene)");
-            _desktopModeLayerItem = new ToolStripMenuItem("桌面壁纸层（打开应用自动被盖住 · 推荐）", null, (s, e) => SetDesktopSceneMode(DesktopSceneMode.WallpaperLayer)) { Checked = true };
-            _desktopModeStrictItem = new ToolStripMenuItem("仅纯桌面显示（打开任意窗口即隐藏壁纸）", null, (s, e) => SetDesktopSceneMode(DesktopSceneMode.StrictDesktopOnly));
-            _desktopModeOffItem = new ToolStripMenuItem("仅任务栏模式（关闭全屏桌面）", null, (s, e) => SetDesktopSceneMode(DesktopSceneMode.TaskbarOnly));
-            desktopMenu.DropDownItems.Add(_desktopModeLayerItem);
-            desktopMenu.DropDownItems.Add(_desktopModeStrictItem);
-            desktopMenu.DropDownItems.Add(_desktopModeOffItem);
-            desktopMenu.DropDownItems.Add(new ToolStripSeparator());
-            _backdropScenicItem = new ToolStripMenuItem("背景：动态节气全景壁纸 (Scenic)", null, (s, e) => SetDesktopBackdropStyle(DesktopBackdropStyle.ScenicSeasonal)) { Checked = true };
-            _backdropOriginalItem = new ToolStripMenuItem("背景：保留原壁纸 + 叠加动态特效 (Original + FX)", null, (s, e) => SetDesktopBackdropStyle(DesktopBackdropStyle.OriginalWallpaperOverlay));
-            desktopMenu.DropDownItems.Add(_backdropScenicItem);
-            desktopMenu.DropDownItems.Add(_backdropOriginalItem);
-            desktopMenu.DropDownItems.Add(new ToolStripSeparator());
-            _topGarlandItem = new ToolStripMenuItem("顶部季节彩灯 / 挂饰 (Top Lights)", null, (s, e) =>
-            {
-                bool next = !_topGarlandItem.Checked;
-                _topGarlandItem.Checked = next;
-                if (_desktopWindow != null) _desktopWindow.SetTopGarlandEnabled(next);
-            }) { Checked = true };
-            _sideTreesItem = new ToolStripMenuItem("桌面双侧成长季节树 (Side Trees)", null, (s, e) =>
-            {
-                bool next = !_sideTreesItem.Checked;
-                _sideTreesItem.Checked = next;
-                if (_desktopWindow != null) _desktopWindow.SetSideTreesEnabled(next);
-            }) { Checked = true };
-            desktopMenu.DropDownItems.Add(_topGarlandItem);
-            desktopMenu.DropDownItems.Add(_sideTreesItem);
-            desktopMenu.DropDownItems.Add(new ToolStripMenuItem("立即召唤高空奇观 (Summon Sky Event)", null, (s, e) =>
-            {
-                if (_desktopWindow != null) _desktopWindow.TriggerSkyEventNow();
-            }));
-            menu.Items.Add(desktopMenu);
+            var displayMenu = new ToolStripMenuItem("显示方式 (Display)");
+            _desktopModeLayerItem = new ToolStripMenuItem("全屏桌面背景 + 底部栏（打开应用自动被盖住 · 推荐）", null, (s, e) => SetDesktopSceneMode(DesktopSceneMode.WallpaperLayer)) { Checked = true };
+            _desktopModeStrictItem = new ToolStripMenuItem("仅纯桌面全屏（打开应用即隐藏背景）", null, (s, e) => SetDesktopSceneMode(DesktopSceneMode.StrictDesktopOnly));
+            _desktopModeOffItem = new ToolStripMenuItem("仅保留底部任务栏效果", null, (s, e) => SetDesktopSceneMode(DesktopSceneMode.TaskbarOnly));
+            displayMenu.DropDownItems.Add(_desktopModeLayerItem);
+            displayMenu.DropDownItems.Add(_desktopModeStrictItem);
+            displayMenu.DropDownItems.Add(_desktopModeOffItem);
+            displayMenu.DropDownItems.Add(new ToolStripSeparator());
+            _backdropScenicItem = new ToolStripMenuItem("背景：动态手绘风景（随时间自动变化）", null, (s, e) => SetDesktopBackdropStyle(DesktopBackdropStyle.ScenicSeasonal)) { Checked = true };
+            _backdropOriginalItem = new ToolStripMenuItem("背景：保留原壁纸 + 叠加动态氛围", null, (s, e) => SetDesktopBackdropStyle(DesktopBackdropStyle.OriginalWallpaperOverlay));
+            displayMenu.DropDownItems.Add(_backdropScenicItem);
+            displayMenu.DropDownItems.Add(_backdropOriginalItem);
+            menu.Items.Add(displayMenu);
 
-            var themeMenu = new ToolStripMenuItem("主题模式 (15种风格)");
-            AddThemeModeItem(themeMenu, ThemeMode.SmartAuto, "智能：时间轮换 + 节气 + 天气 (Smart)");
-            AddThemeModeItem(themeMenu, ThemeMode.SolarOnly, "仅按节气 / 季节 (Solar Term)");
+            var themeMenu = new ToolStripMenuItem("风格锁定 (Theme)");
+            AddThemeModeItem(themeMenu, ThemeMode.SmartAuto, "全自动随时间轮换（推荐 · 90分钟一景）");
+            AddThemeModeItem(themeMenu, ThemeMode.SolarOnly, "跟随二十四节气锁定 (Solar Term)");
             themeMenu.DropDownItems.Add(new ToolStripSeparator());
             AddThemeModeItem(themeMenu, ThemeMode.DawnMist, "时段 · 拂晓晨曦 (Dawn Mist)");
             AddThemeModeItem(themeMenu, ThemeMode.MorningBreeze, "时段 · 上午清风 (Morning Breeze)");
@@ -224,19 +195,16 @@ namespace TaskbarFrostEffect
             AddThemeModeItem(themeMenu, ThemeMode.RainRipples, "雨 · 细雨涟漪 (Rain Ripples)");
             menu.Items.Add(themeMenu);
 
-            menu.Items.Add(new ToolStripMenuItem("换一个今日风格 (Next Style)", null, (s, e) => NextDailyStyle()));
-            menu.Items.Add(new ToolStripMenuItem("随机预览全部15种 (Random Preview)", null, (s, e) => PreviewRandomTheme()));
-
-            var intensityMenu = new ToolStripMenuItem("特效强度 (Intensity)");
+            var intensityMenu = new ToolStripMenuItem("氛围浓度 (Intensity)");
             _subtleItem = new ToolStripMenuItem("轻柔 (Subtle)", null, (s, e) => SetIntensity(EffectIntensity.Subtle));
-            _standardItem = new ToolStripMenuItem("精致 (Antigravity风)", null, (s, e) => SetIntensity(EffectIntensity.Standard)) { Checked = true };
+            _standardItem = new ToolStripMenuItem("精致 (Standard)", null, (s, e) => SetIntensity(EffectIntensity.Standard)) { Checked = true };
             _richItem = new ToolStripMenuItem("浓郁 (Rich)", null, (s, e) => SetIntensity(EffectIntensity.Rich));
             intensityMenu.DropDownItems.AddRange(new ToolStripItem[] { _subtleItem, _standardItem, _richItem });
             menu.Items.Add(intensityMenu);
 
             menu.Items.Add(new ToolStripSeparator());
 
-            _weatherOverrideItem = new ToolStripMenuItem("启用天气联动 (Weather Override)", null, (s, e) =>
+            _weatherOverrideItem = new ToolStripMenuItem("天气实况联动 (Weather Sync)", null, (s, e) =>
             {
                 _weatherOverrideEnabled = !_weatherOverrideEnabled;
                 _weatherOverrideItem.Checked = _weatherOverrideEnabled;
@@ -253,11 +221,6 @@ namespace TaskbarFrostEffect
             menu.Items.Add(_weatherOverrideItem);
 
             menu.Items.Add(new ToolStripMenuItem("设置天气城市 (Set City)...", null, (s, e) => PromptSetCity()));
-            menu.Items.Add(new ToolStripMenuItem("立即刷新天气与主题 (Refresh)", null, (s, e) =>
-            {
-                ApplyResolvedTheme();
-                if (_weatherOverrideEnabled) FetchWeatherAsync();
-            }));
 
             _autoStartItem = new ToolStripMenuItem("开机自启 (Auto-Start)", null, (s, e) => ToggleAutoStart())
             {
@@ -458,33 +421,80 @@ namespace TaskbarFrostEffect
             return 5;
         }
 
-        private static VisualTheme GetDailyVariedTimeTheme(DateTime now, int slot, int rollOffset)
+        private static VisualTheme GetLivingTimeAndSeasonTheme(DateTime now, int termIdx, int slot, int microSlot, int rollOffset)
         {
+            bool isWinter = (termIdx >= 18 || termIdx <= 1);
+            bool isSpring = (termIdx >= 2 && termIdx <= 7);
+            bool isSummer = (termIdx >= 8 && termIdx <= 13);
+            bool isAutumn = (termIdx >= 14 && termIdx <= 17);
+
             VisualTheme[] pool;
             switch (slot)
             {
                 case 0:
-                    pool = new[] { VisualTheme.DawnMist, VisualTheme.MorningBreeze, VisualTheme.CloudyMist, VisualTheme.SpringBlossom };
+                    pool = isWinter
+                        ? new[] { VisualTheme.DawnMist, VisualTheme.WinterFrost, VisualTheme.CloudyMist, VisualTheme.MorningBreeze }
+                        : isSpring
+                        ? new[] { VisualTheme.DawnMist, VisualTheme.SpringBlossom, VisualTheme.MorningBreeze, VisualTheme.CloudyMist }
+                        : new[] { VisualTheme.DawnMist, VisualTheme.MorningBreeze, VisualTheme.CloudyMist, VisualTheme.AfternoonSun };
                     break;
                 case 1:
-                    pool = new[] { VisualTheme.MorningBreeze, VisualTheme.PrismShimmer, VisualTheme.WinterFrost, VisualTheme.SpringBlossom };
+                    pool = isWinter
+                        ? new[] { VisualTheme.WinterFrost, VisualTheme.MorningBreeze, VisualTheme.PrismShimmer, VisualTheme.CloudyMist }
+                        : isSpring
+                        ? new[] { VisualTheme.SpringBlossom, VisualTheme.MorningBreeze, VisualTheme.PrismShimmer, VisualTheme.CloudyMist }
+                        : isAutumn
+                        ? new[] { VisualTheme.AutumnLeaves, VisualTheme.MorningBreeze, VisualTheme.CloudyMist, VisualTheme.PrismShimmer }
+                        : new[] { VisualTheme.MorningBreeze, VisualTheme.AfternoonSun, VisualTheme.PrismShimmer, VisualTheme.CloudyMist };
                     break;
                 case 2:
-                    pool = new[] { VisualTheme.AfternoonSun, VisualTheme.PrismShimmer, VisualTheme.AutumnLeaves, VisualTheme.CloudyMist, VisualTheme.MorningBreeze };
+                    pool = isWinter
+                        ? new[] { VisualTheme.AfternoonSun, VisualTheme.WinterFrost, VisualTheme.PrismShimmer, VisualTheme.CloudyMist }
+                        : isAutumn
+                        ? new[] { VisualTheme.AutumnLeaves, VisualTheme.AfternoonSun, VisualTheme.CloudyMist, VisualTheme.PrismShimmer }
+                        : isSpring
+                        ? new[] { VisualTheme.SpringBlossom, VisualTheme.AfternoonSun, VisualTheme.MorningBreeze, VisualTheme.PrismShimmer }
+                        : new[] { VisualTheme.AfternoonSun, VisualTheme.MorningBreeze, VisualTheme.PrismShimmer, VisualTheme.CloudyMist };
                     break;
                 case 3:
-                    pool = new[] { VisualTheme.SunsetGlow, VisualTheme.EmberLantern, VisualTheme.AutumnLeaves, VisualTheme.DawnMist };
+                    pool = isAutumn
+                        ? new[] { VisualTheme.AutumnLeaves, VisualTheme.SunsetGlow, VisualTheme.EmberLantern, VisualTheme.DawnMist }
+                        : new[] { VisualTheme.SunsetGlow, VisualTheme.EmberLantern, VisualTheme.DawnMist, VisualTheme.AutumnLeaves };
                     break;
                 case 4:
-                    pool = new[] { VisualTheme.StarryNight, VisualTheme.SakuraMoon, VisualTheme.SummerFireflies, VisualTheme.EmberLantern, VisualTheme.WinterFrost };
+                    pool = isWinter
+                        ? new[] { VisualTheme.StarryNight, VisualTheme.WinterFrost, VisualTheme.EmberLantern, VisualTheme.PrismShimmer }
+                        : isSummer
+                        ? new[] { VisualTheme.SummerFireflies, VisualTheme.StarryNight, VisualTheme.SakuraMoon, VisualTheme.EmberLantern }
+                        : new[] { VisualTheme.StarryNight, VisualTheme.SakuraMoon, VisualTheme.EmberLantern, VisualTheme.PrismShimmer };
                     break;
                 default:
-                    pool = new[] { VisualTheme.MidnightAurora, VisualTheme.StarryNight, VisualTheme.CloudyMist, VisualTheme.SakuraMoon };
+                    pool = isWinter
+                        ? new[] { VisualTheme.MidnightAurora, VisualTheme.StarryNight, VisualTheme.WinterFrost, VisualTheme.PrismShimmer }
+                        : new[] { VisualTheme.MidnightAurora, VisualTheme.StarryNight, VisualTheme.SakuraMoon, VisualTheme.PrismShimmer };
                     break;
             }
 
-            int idx = Math.Abs(now.Year * 37 + now.DayOfYear * 13 + slot * 7 + rollOffset) % pool.Length;
+            int idx = Math.Abs(now.Year * 41 + now.DayOfYear * 17 + microSlot * 5 + rollOffset) % pool.Length;
             return pool[idx];
+        }
+
+        private static DesktopSceneVariant ResolveSceneVariant(DateTime now, int microSlot, int rollOffset)
+        {
+            int idx = Math.Abs(now.Year * 11 + now.DayOfYear * 7 + microSlot + rollOffset) % 4;
+            return (DesktopSceneVariant)idx;
+        }
+
+        private static string GetSceneVariantName(DesktopSceneVariant variant)
+        {
+            switch (variant)
+            {
+                case DesktopSceneVariant.LakesideReflection: return "雪峰静湖";
+                case DesktopSceneVariant.PavilionHills: return "水墨山亭";
+                case DesktopSceneVariant.CoastalLighthouse: return "海岸灯塔";
+                case DesktopSceneVariant.AlpineCabin:
+                default: return "雪山木屋";
+            }
         }
 
         private void ApplyResolvedTheme()
@@ -492,16 +502,17 @@ namespace TaskbarFrostEffect
             DateTime now = DateTime.Now;
             string slotName;
             int slot = GetTimeSlot(now, out slotName);
+            int microSlot = (int)(now.TimeOfDay.TotalMinutes / 90.0);
 
             if ((_lastCheckedDay != -1 && _lastCheckedDay != now.DayOfYear) ||
-                (_lastCheckedSlot != -1 && _lastCheckedSlot != slot))
+                (_lastCheckedMicroSlot != -1 && _lastCheckedMicroSlot != microSlot))
             {
                 _dailyRollOffset = 0;
             }
             _lastCheckedDay = now.DayOfYear;
-            _lastCheckedSlot = slot;
+            _lastCheckedMicroSlot = microSlot;
 
-            int daySeed = now.Year * 1000 + now.DayOfYear + _dailyRollOffset * 17;
+            int daySeed = now.Year * 1000 + now.DayOfYear + microSlot * 29 + _dailyRollOffset * 17;
             int termIdx;
             string currentTerm = SolarTermHelper.GetCurrentSolarTerm(now, out termIdx);
             string nextTerm;
@@ -513,31 +524,31 @@ namespace TaskbarFrostEffect
 
             switch (_themeMode)
             {
-                case ThemeMode.DawnMist: resolved = VisualTheme.DawnMist; reasonLabel = "手动预览"; break;
-                case ThemeMode.MorningBreeze: resolved = VisualTheme.MorningBreeze; reasonLabel = "手动预览"; break;
-                case ThemeMode.AfternoonSun: resolved = VisualTheme.AfternoonSun; reasonLabel = "手动预览"; break;
-                case ThemeMode.SunsetGlow: resolved = VisualTheme.SunsetGlow; reasonLabel = "手动预览"; break;
-                case ThemeMode.StarryNight: resolved = VisualTheme.StarryNight; reasonLabel = "手动预览"; break;
-                case ThemeMode.MidnightAurora: resolved = VisualTheme.MidnightAurora; reasonLabel = "手动预览"; break;
-                case ThemeMode.CloudyMist: resolved = VisualTheme.CloudyMist; reasonLabel = "手动预览"; break;
-                case ThemeMode.PrismShimmer: resolved = VisualTheme.PrismShimmer; reasonLabel = "手动预览"; break;
-                case ThemeMode.SakuraMoon: resolved = VisualTheme.SakuraMoon; reasonLabel = "手动预览"; break;
-                case ThemeMode.EmberLantern: resolved = VisualTheme.EmberLantern; reasonLabel = "手动预览"; break;
-                case ThemeMode.WinterFrost: resolved = VisualTheme.WinterFrost; reasonLabel = "手动预览"; break;
-                case ThemeMode.SpringBlossom: resolved = VisualTheme.SpringBlossom; reasonLabel = "手动预览"; break;
-                case ThemeMode.SummerFireflies: resolved = VisualTheme.SummerFireflies; reasonLabel = "手动预览"; break;
-                case ThemeMode.AutumnLeaves: resolved = VisualTheme.AutumnLeaves; reasonLabel = "手动预览"; break;
-                case ThemeMode.RainRipples: resolved = VisualTheme.RainRipples; reasonLabel = "手动预览"; break;
+                case ThemeMode.DawnMist: resolved = VisualTheme.DawnMist; reasonLabel = "锁定风格"; break;
+                case ThemeMode.MorningBreeze: resolved = VisualTheme.MorningBreeze; reasonLabel = "锁定风格"; break;
+                case ThemeMode.AfternoonSun: resolved = VisualTheme.AfternoonSun; reasonLabel = "锁定风格"; break;
+                case ThemeMode.SunsetGlow: resolved = VisualTheme.SunsetGlow; reasonLabel = "锁定风格"; break;
+                case ThemeMode.StarryNight: resolved = VisualTheme.StarryNight; reasonLabel = "锁定风格"; break;
+                case ThemeMode.MidnightAurora: resolved = VisualTheme.MidnightAurora; reasonLabel = "锁定风格"; break;
+                case ThemeMode.CloudyMist: resolved = VisualTheme.CloudyMist; reasonLabel = "锁定风格"; break;
+                case ThemeMode.PrismShimmer: resolved = VisualTheme.PrismShimmer; reasonLabel = "锁定风格"; break;
+                case ThemeMode.SakuraMoon: resolved = VisualTheme.SakuraMoon; reasonLabel = "锁定风格"; break;
+                case ThemeMode.EmberLantern: resolved = VisualTheme.EmberLantern; reasonLabel = "锁定风格"; break;
+                case ThemeMode.WinterFrost: resolved = VisualTheme.WinterFrost; reasonLabel = "锁定风格"; break;
+                case ThemeMode.SpringBlossom: resolved = VisualTheme.SpringBlossom; reasonLabel = "锁定风格"; break;
+                case ThemeMode.SummerFireflies: resolved = VisualTheme.SummerFireflies; reasonLabel = "锁定风格"; break;
+                case ThemeMode.AutumnLeaves: resolved = VisualTheme.AutumnLeaves; reasonLabel = "锁定风格"; break;
+                case ThemeMode.RainRipples: resolved = VisualTheme.RainRipples; reasonLabel = "锁定风格"; break;
                 case ThemeMode.SolarOnly:
                     resolved = SolarTermHelper.GetThemeForSolarTerm(termIdx);
-                    reasonLabel = "节气季节";
+                    reasonLabel = "节气锁定·" + currentTerm;
                     break;
                 case ThemeMode.SmartAuto:
                 default:
                     string specialName;
                     int specialIdx;
                     string cityLabel = string.IsNullOrEmpty(_customCity) ? "天气" :
-                        (_customCity.Equals("Wuhan", StringComparison.OrdinalIgnoreCase) ? "武汉天气" : _customCity);
+                        (_customCity.Equals("Wuhan", StringComparison.OrdinalIgnoreCase) ? "武汉" : _customCity);
 
                     if (SolarTermHelper.TryGetSpecialSolarTerm(now, out specialName, out specialIdx))
                     {
@@ -547,39 +558,33 @@ namespace TaskbarFrostEffect
                     else if (_weatherOverrideEnabled && _latestWeather != null && _latestWeather.IsValid && IsSnowCode(_latestWeather.Code))
                     {
                         resolved = VisualTheme.WinterFrost;
-                        reasonLabel = cityLabel + "·降雪";
+                        reasonLabel = cityLabel + "降雪·" + slotName;
                     }
                     else if (_weatherOverrideEnabled && _latestWeather != null && _latestWeather.IsValid && IsRainCode(_latestWeather.Code))
                     {
                         resolved = VisualTheme.RainRipples;
-                        reasonLabel = cityLabel + "·降雨";
+                        reasonLabel = cityLabel + "降雨·" + slotName;
                     }
                     else if (_weatherOverrideEnabled && _latestWeather != null && _latestWeather.IsValid && IsDenseFogCode(_latestWeather.Code))
                     {
                         resolved = VisualTheme.CloudyMist;
-                        reasonLabel = cityLabel + "·大雾";
+                        reasonLabel = cityLabel + "雾霭·" + slotName;
                     }
                     else
                     {
-                        if (_dailyRollOffset > 0)
-                        {
-                            resolved = GetDailyVariedTimeTheme(now, slot, _dailyRollOffset);
-                            reasonLabel = "手动轮换·" + slotName;
-                        }
-                        else
-                        {
-                            resolved = SolarTermHelper.GetThemeForSolarTerm(termIdx);
-                            reasonLabel = "当季·" + currentTerm + "·" + slotName;
-                        }
+                        resolved = GetLivingTimeAndSeasonTheme(now, termIdx, slot, microSlot, _dailyRollOffset);
+                        reasonLabel = (_dailyRollOffset > 0 ? "轻切换·" : "自动·") + currentTerm + "·" + slotName;
                     }
                     break;
             }
 
+            DesktopSceneVariant sceneVariant = ResolveSceneVariant(now, microSlot, _dailyRollOffset);
             string themeDisplay = GetThemeDisplayName(resolved);
+            string sceneDisplay = GetSceneVariantName(sceneVariant);
 
             if (_statusItem != null)
             {
-                _statusItem.Text = string.Format("当前：{0}（{1}）", themeDisplay, reasonLabel);
+                _statusItem.Text = string.Format("当前：{0} · {1}（{2}）", themeDisplay, sceneDisplay, reasonLabel);
             }
 
             if (_solarWeatherItem != null)
@@ -598,12 +603,12 @@ namespace TaskbarFrostEffect
 
             if (_trayIcon != null)
             {
-                string tip = "底部栏特效 · " + themeDisplay + " (" + reasonLabel + ")";
+                string tip = "桌面装饰 · " + themeDisplay + " / " + sceneDisplay;
                 _trayIcon.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;
             }
 
             _window.SetTheme(resolved, termIdx, daySeed);
-            if (_desktopWindow != null) _desktopWindow.SetTheme(resolved, termIdx, daySeed);
+            if (_desktopWindow != null) _desktopWindow.SetTheme(resolved, termIdx, daySeed, sceneVariant);
         }
 
         private static string GetThemeDisplayName(VisualTheme t)
