@@ -168,6 +168,11 @@ namespace TaskbarFrostEffect
         private VisualTheme _theme = VisualTheme.AfternoonSun;
         private int _solarTermIndex = 21;
         private int _daySeed = 2026338;
+        private DesktopSceneVariant _sceneVariant = DesktopSceneVariant.AlpineCabin;
+        private double _dayProgress = 0.5;
+        private int _lastQuarterHour = -1;
+        private System.Windows.Media.Imaging.RenderTargetBitmap _prevBackdropCache;
+        private double _transitionAlpha = 1.0;
 
         private DesktopSceneMode _sceneMode = DesktopSceneMode.WallpaperLayer;
         private DesktopBackdropStyle _backdropStyle = DesktopBackdropStyle.ScenicSeasonal;
@@ -181,6 +186,9 @@ namespace TaskbarFrostEffect
         public DesktopWallpaperWindow()
         {
             _ownPid = (uint)Process.GetCurrentProcess().Id;
+            DateTime now = DateTime.Now;
+            _dayProgress = now.TimeOfDay.TotalHours / 24.0;
+            _lastQuarterHour = now.Hour * 4 + now.Minute / 15;
 
             Title = "TaskbarFrostDesktopScene";
             WindowStyle = WindowStyle.None;
@@ -363,6 +371,14 @@ namespace TaskbarFrostEffect
             const double dt = 0.028;
             _time += dt;
             _windForce = Math.Sin(_time * 0.24) * 14.0 + Math.Cos(_time * 0.61) * 6.0;
+            if (_transitionAlpha < 1.0)
+            {
+                _transitionAlpha = Math.Min(1.0, _transitionAlpha + dt * 0.45);
+                if (_transitionAlpha >= 1.0)
+                {
+                    _prevBackdropCache = null;
+                }
+            }
             UpdateSceneSimulation(dt);
             _host.InvalidateVisual();
         }
@@ -370,6 +386,20 @@ namespace TaskbarFrostEffect
         private void OnVisTick(object sender, EventArgs e)
         {
             if (_isClosing) return;
+
+            DateTime now = DateTime.Now;
+            int qh = now.Hour * 4 + now.Minute / 15;
+            if (qh != _lastQuarterHour)
+            {
+                _lastQuarterHour = qh;
+                _dayProgress = now.TimeOfDay.TotalHours / 24.0;
+                if (_backdropCache != null && _backdropStyle == DesktopBackdropStyle.ScenicSeasonal)
+                {
+                    _prevBackdropCache = _backdropCache;
+                    _transitionAlpha = 0.0;
+                }
+                InvalidateBackdropCache();
+            }
 
             IntPtr curProgman = FindWindow("Progman", null);
             if (curProgman != IntPtr.Zero && curProgman != _attachedProgman)
@@ -512,15 +542,27 @@ namespace TaskbarFrostEffect
                    cls == "MultitaskingViewFrame";
         }
 
-        public void SetTheme(VisualTheme theme, int solarTermIndex, int daySeed)
+        public void SetTheme(VisualTheme theme, int solarTermIndex, int daySeed, DesktopSceneVariant sceneVariant)
         {
-            if (_theme != theme || _solarTermIndex != solarTermIndex || _daySeed != daySeed)
+            if (_theme != theme || _solarTermIndex != solarTermIndex || _daySeed != daySeed || _sceneVariant != sceneVariant)
             {
+                if (_backdropCache != null)
+                {
+                    _prevBackdropCache = _backdropCache;
+                    _transitionAlpha = 0.0;
+                }
+                else
+                {
+                    _transitionAlpha = 1.0;
+                }
                 _theme = theme;
                 _solarTermIndex = solarTermIndex;
                 _daySeed = daySeed;
+                _sceneVariant = sceneVariant;
+                _dayProgress = DateTime.Now.TimeOfDay.TotalHours / 24.0;
                 InvalidateBackdropCache();
                 RebalanceParticlesForTheme();
+                ResetSkyEventForTheme();
                 _host.InvalidateVisual();
             }
         }
@@ -605,7 +647,14 @@ namespace TaskbarFrostEffect
             if (w < 10.0 || h < 10.0) return;
 
             EnsureBackdropCache(w, h);
-            if (_backdropCache != null)
+            if (_transitionAlpha < 1.0 && _prevBackdropCache != null && _backdropCache != null)
+            {
+                dc.DrawImage(_prevBackdropCache, new Rect(0.0, 0.0, w, h));
+                dc.PushOpacity(_transitionAlpha);
+                dc.DrawImage(_backdropCache, new Rect(0.0, 0.0, w, h));
+                dc.Pop();
+            }
+            else if (_backdropCache != null)
             {
                 dc.DrawImage(_backdropCache, new Rect(0.0, 0.0, w, h));
             }

@@ -135,6 +135,14 @@ namespace TaskbarFrostEffect
         OriginalWallpaperOverlay = 1
     }
 
+    public enum DesktopSceneVariant
+    {
+        AlpineCabin = 0,
+        LakesideReflection = 1,
+        PavilionHills = 2,
+        CoastalLighthouse = 3
+    }
+
     public class WeatherInfo
     {
         public string Area { get; set; }

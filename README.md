@@ -1,88 +1,43 @@
-# TaskbarFrostCompanion · 桌面节气全景壁纸与任务栏漫游伴侣
+# TaskbarFrostCompanion
 
-A lightweight, **zero-dependency** Windows 10/11 **dual-layer** desktop seasonal companion written in pure C# WPF (.NET Framework 4.x built-in compiler — no Visual Studio or .NET SDK download required). Inspired by [SnowTale](https://github.com/zeyu-snowtale/SnowTale).
+Windows 11 / 10 **全自动动态氛围桌面壁纸 + 底部任务栏玻璃霜雪陪伴装饰**（C# / WPF 零第三方依赖单文件编译）。
 
-一款轻量、**零第三方依赖**的 Windows 10/11 **双层桌面节气伴侣**：当你回到桌面时，呈现完整全景动态壁纸与四季高空奇观；当你打开任意应用窗口时，桌面壁纸层自动退居窗口后方或隐藏，**只保留底部任务栏上的冰晶、季节景观与小人陪你办公**。
+设计思路：**桌面空白时给你一幅会随时间流动的风景壁纸与景深特效，打开任意应用时壁纸层自然退到应用窗口下方（或自动隐藏），只保留底部任务栏上的轻透装饰陪伴**——装完即走，不需要频繁手动操作。
 
----
+## 核心亮点
 
-## ✨ Highlights / 核心特性
+- **全自动时间流动引擎（90 分钟一景 + 15 分钟天体推进）**
+  - 按当地真实时间、90 分钟微时段、日期种子、二十四节气与实时天气，在 15 种主题与 4 套景致之间平滑交叉淡入淡出切换。
+  - 太阳与蛾眉月按真实时钟轨道在空中缓行；`WinterFrost`、`RainRipples`、`CloudyMist`、`SpringBlossom`、`AutumnLeaves` 会随昼夜晨昏自动调节天光冷暖。
+- **壁纸 · 天空 · 粒子 · 任务栏全套 1 对 1 配套**
+  - **4 套动态地貌景致**：雪山木屋（`AlpineCabin`）、雪峰静湖（`LakesideReflection`）、水墨山亭（`PavilionHills`）、海岸灯塔（`CoastalLighthouse`），自带体积光束、湖面波纹月影、极光丝带、炊烟与旋转灯塔光束。
+  - **15 种主题全套同步**：前景飘雪/樱瓣/萤火虫/孔明灯火星/细雨/光斑，顶部装饰与高空奇观（圣诞雪橇、流星雨、孔明灯、南归大雁、春燕风筝、云鲸、月亮船）随当前主题严格配套，并在白昼开放天空自动保持画面通透。
+  - **任务栏底层视觉同步**：底栏霜冻冰晶、蝴蝶/光点/雪花与桌面小人圣诞车动作与当前主题实时一致。
+- **零打扰双层窗口架构（兼容 Windows 11 24H2 / 26H2）**
+  - **桌面壁纸层 (`DesktopWallpaperWindow`)**：挂载于 `Progman` 下层并贴紧桌面图标 (`SHELLDLL_DefView`) 之后，兼容 Win11 Raised Desktop；打开任何普通应用即自动被遮挡并暂停背景计算（也支持严格模式下直接隐藏）。
+  - **任务栏覆盖层 (`FrostOverlayWindow`)**：独立无焦点穿透层置于任务栏区域，永远不妨碍鼠标点击或窗口切换。
+- **极简免维护托盘菜单**
+  - 仅保留状态提示、开关、`换一幅风景 (Next Look)`、`显示方式`、15 种风格锁定、氛围浓度、城市天气联动与开机自启。
 
-- **Dual-Layer Smart Architecture / 双层智能模式（桌面全景 ↔ 仅任务栏）**
-  - **Desktop Wallpaper Layer (`桌面壁纸层` — Default)**: Sandwiched cleanly inside `Progman` / `WorkerW` **behind desktop icons** (`SHELLDLL_DefView`) with native **Windows 11 24H2 / 26H2 raised-desktop (`WS_EX_NOREDIRECTIONBITMAP`)** support. Any open application window naturally covers it and automatically pauses its render loop (~0% CPU while working), leaving only the bottom taskbar overlay visible.
-  - **Strict Desktop-Only Mode (`仅纯桌面显示`)**: Automatically hides the fullscreen desktop layer whenever any visible application window is open, and restores it as soon as you return to an empty desktop (`Win+D` or minimize all).
-  - **Scenic vs. Original Wallpaper (`动态全景` / `原壁纸+特效`)**: Enjoy 15 painterly layered mountain/cabin landscapes with curling chimney smoke & aurora ribbons, or keep your own Windows wallpaper topped with falling snow, string lights, reindeer sleighs, and growing side trees.
-- **Full-Screen Desktop Animations (SnowTale-Inspired) / 桌面全景节气动画**
-  - **Top-Edge String Lights & Garland**: 4-color glowing fairy bulbs, autumn paper lanterns, spring sakura vines, or rain windchimes.
-  - **3-Layer Depth Atmospheric Particles**: Bokeh flakes + 6-point crystal snow (winter), fluttering cherry petals (spring), swirling maple leaves (autumn), angled rain droplets (rain), and glowing fireflies (summer).
-  - **High-Altitude Sky Events**: Santa's sleigh with 3 galloping reindeer (Rudolph leading) dropping parachute gift boxes onto the side pine trees, migrating geese, kites, cloud-whales, and moon boats.
-  - **Growing Side Seasonal Trees**: Left/right corner evergreens & seasonal trees that collect ornaments from passing sleigh drops and burst into celebratory sparkles.
+## 编译与运行
 
-- **15 Visual Themes + Full 24 Solar Terms / 15 种视觉主题 + 24 节气联动**
-  - Automatic `SmartAuto` mode blends **24 Solar Terms** (seasonality), **daily variation** (`DaySeed`), and **live weather** (`wttr.in` rain / snow / fog overrides).
-  - Manual lock for all 15 themes: `WinterFrost`, `RainRipples`, `SpringBlossom`, `SummerFireflies`, `AutumnLeaves`, `DawnMist`, `MorningBreeze`, `AfternoonSun`, `SunsetGlow`, `StarryNight`, `MidnightAurora`, `CloudyMist`, `PrismShimmer`, `SakuraMoon`, `EmberLantern`.
-- **Frosted-Glass Hoarfrost Texture / 磨砂冰晶质感**
-  - Delicate powdery micro-grain, subtle curved feather-plumes, calm wavy top rim with subtle contrast halo (clearly visible over both light browser pages and dark apps), dynamic glass shimmer sweep, and twinkling crystal specks.
-- **30+ Miniature Seasonal Props / 30+ 种随季节变化的微型地面景观**
-  - **Winter (10 types)**: Snow mounds (can grow mini snowmen), scarfed snowmen, snow-capped pine trees with twinkling lights, glowing winter street lamps, wrapped gift boxes, snowy logs, tiny glowing igloos, trail signposts, flickering campfires, candy canes.
-  - **Rain / Autumn / Spring / Summer (6 types each)**: Reflective puddles with ripples & bobbing paper boats, mushrooms, frog on lilypad, wooden park benches, mini pumpkins, spinning pinwheels, flower sprouts, and glowing firefly jars.
-- **Multi-Level Interactive Companion (Above & Inside Taskbar) / 上下双层自由行动的小人**
-  - **On the taskbar rim**: Strolls leaving footprints, drives 4-livery seasonal vehicles (**4-color Christmas Sleighs/Snowplows** in winter, paper boat in rain, cart/scooter in autumn/spring), tumbles off the screen edge (`EdgeTumbleFall`) or hangs on by its hands (`EdgeHangClimb`), peeks & climbs back up (`PeekUp` / `ClimbUp`), **parachutes down onto the taskbar (`ParachuteDrop`)**, rolls & throws snowballs, warms hands at lamps/campfires, sips steaming cocoa, makes snow angels, floats with a pastel balloon, does cartwheels & handstands, naps (`z`), dances (`♪`), and waves at your cursor.
-  - **Inside the frosted taskbar**: Drops straight into the taskbar (`DropIntoTaskbar`), ice skates with ice shavings & mid-glide spins (`TaskbarIceSkate`), zooms across the taskbar floor in its sleigh (`TaskbarSleighZoom`), swings on a rope (`SwingRope`), shimmies along the rim (`ShimmyAlongRim`), peeks from the bottom edge (`TaskbarPeekBottom`), and springs right back onto the top!
-  - Built-in anti-repetition director tracks recent actions so consecutive performances stay fresh.
-- **Autonomous Seasonal Critter / 同行小萌宠**
-  - Winter Robin (`雪地知更鸟`), Rainy Golden Duckling, Autumn Fluffy-Tailed Squirrel, Spring Pastel Butterfly, and Summer Firefly-Bird hopping, flying arcs across the frost band, and diving down into the taskbar.
-- **Windows 11 Bulletproof Overlay / 稳定穿透与自动避让**
-  - 100% click-through (`WS_EX_TRANSPARENT | WS_EX_NOACTIVATE`), system tray toggleable, auto-hides for true fullscreen videos/games, and protected by `SetWinEventHook` + `WM_WINDOWPOSCHANGING` hook so clicking the Windows 11 taskbar never buries the effect.
+无需 Visual Studio 或 NuGet，直接使用系统自带 .NET Framework 4.x 编译器打包为单文件 `TaskbarFrostEffect.exe`：
 
----
-
-## 📁 Project Structure / 项目结构
-
-```text
-TaskbarFrostCompanion/
-├── build.ps1                          # One-click PowerShell build script (uses built-in csc.exe)
-├── build.bat                          # Convenience batch wrapper (bypasses execution policy)
-├── LICENSE                            # MIT License
-├── README.md
-└── src/
-    ├── Program.cs                           # Entry point, single-instance mutex, theme/desktop enums & solar terms
-    ├── OverlayController.cs                 # Tray icon, dual-layer menu, weather fetching & theme scheduler
-    ├── DesktopWallpaperWindow.Core.cs       # Win11 24H2/26H2 Progman child attachment & smart visibility monitor
-    ├── DesktopWallpaperWindow.Backdrop.cs   # Cached scenic palettes / original wallpaper overlay + aurora/smoke
-    ├── DesktopWallpaperWindow.SnowTale.cs   # 3-layer snow, top fairy lights, Santa sleigh drops & growing trees
-    ├── FrostOverlayWindow.Core.cs           # Transparent topmost taskbar window, DPI handling & Z-order hooks
-    ├── FrostOverlayWindow.Frost.cs          # Powdery hoarfrost grain, curved plumes, shimmer & wavy rim
-    ├── FrostOverlayWindow.Particles.cs      # Rising stardust motes, rain droplets/ripples, petals & shooting stars
-    ├── FrostOverlayWindow.Props.cs          # Seasonal ground props & burst particles
-    ├── FrostOverlayWindow.Walker.cs         # Multi-level companion state machine, 4-livery sleigh & vector sprite
-    └── FrostOverlayWindow.Critter.cs        # Autonomous seasonal companion critter
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+Start-Process .\TaskbarFrostEffect.exe
 ```
 
----
+## 目录结构
 
-## 🚀 Quick Start / 快速开始
+- `src/Program.cs`：入口、`VisualTheme`、`DesktopSceneVariant` 与二十四节气计算
+- `src/OverlayController.cs`：托盘控制、`SmartAuto` 90 分钟轮换调度与 `wttr.in` 天气联动
+- `src/DesktopWallpaperWindow.Core.cs`：Win11/10 `Progman`/`WorkerW` 挂载、交叉淡入淡出与窗口遮挡检测
+- `src/DesktopWallpaperWindow.Backdrop.cs`：4 套风景绘制、实时天体轨道与动态大气光效
+- `src/DesktopWallpaperWindow.SnowTale.cs`：15 主题配套粒子、顶部装饰与高空奇观动画
+- `src/FrostOverlayWindow.*.cs`：任务栏冰晶光效与桌面小人动作引擎
+- `build.ps1` / `build.bat`：单文件一键编译脚本
 
-### Requirements / 环境要求
-- Windows 10 or Windows 11 (`.NET Framework 4.x` is pre-installed on every Windows 10/11 system).
+## 致谢与灵感
 
-### Build & Run / 编译与运行
-1. Clone or download this repository.
-2. Run `build.bat` (or run PowerShell):
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\build.ps1 -Launch
-   ```
-3. Right-click the snowflake icon in the **Windows System Tray** to:
-- Toggle **Effect**, **Desktop Scene Mode** (`WallpaperLayer` / `StrictDesktopOnly` / `TaskbarOnly`), **Backdrop Style** (`Scenic` / `Original Wallpaper + FX`), **Top Lights**, **Side Trees**, or **Summon Sky Event**
-   - Toggle **Walker & Sleigh (`任务栏散步小人与圣诞雪橇`)** independently
-   - Switch **15 Themes**, **SmartAuto**, **SolarOnly**, or **Next Daily Style**
-   - Adjust **Intensity**: `Subtle` (轻柔) / `Standard` (精致) / `Rich` (浓郁)
-   - Set **Weather City** (stored in `city.txt`, e.g., `Wuhan`, `Beijing`, `Tokyo`)
-   - Toggle **Auto-Start** (`HKCU\Software\Windows\CurrentVersion\Run`)
-
----
-
-## 🙌 Acknowledgments & License
-
-- Fullscreen desktop experience inspired by **[zeyu-snowtale/SnowTale](https://github.com/zeyu-snowtale/SnowTale)**.
-- Licensed under the [MIT License](LICENSE).
+- 桌面全屏雪景氛围、远近景深与圣诞雪橇等灵感参考自 [zeyu-snowtale/SnowTale](https://github.com/zeyu-snowtale/SnowTale)。
