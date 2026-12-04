@@ -28,7 +28,6 @@ namespace TaskbarFrostEffect
         private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
         private const int WS_EX_NOACTIVATE = 0x08000000;
 
-        private const uint LWA_ALPHA = 0x00000002;
         private const uint SMTO_NORMAL = 0x0000;
 
         private const uint SWP_NOSIZE = 0x0001;
@@ -48,6 +47,13 @@ namespace TaskbarFrostEffect
 
         private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9;
         private const int DWMWA_CLOAKED = 14;
+
+        private const uint WM_PAINT = 0x000F;
+        private const uint WM_ERASEBKGND = 0x0014;
+        private const uint WM_MOUSEACTIVATE = 0x0021;
+        private const uint WM_NCHITTEST = 0x0084;
+        private const int HTTRANSPARENT = -1;
+        private const int MA_NOACTIVATE = 3;
 
         private const uint SPI_SETDESKWALLPAPER = 0x0014;
         private const uint SPIF_UPDATEINIFILE = 0x01;
@@ -82,8 +88,42 @@ namespace TaskbarFrostEffect
         [DllImport("user32.dll", SetLastError = true)]
         private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr CreateWindowExW(
+            uint exStyle, string lpClassName, string lpWindowName, uint style,
+            int x, int y, int width, int height,
+            IntPtr hWndParent, IntPtr hMenu, IntPtr hInstance, IntPtr lpParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern ushort RegisterClassExW(ref WNDCLASSEXW lpwcx);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr DefWindowProcW(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern bool ValidateRect(IntPtr hWnd, IntPtr lpRect);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr GetModuleHandleW(string lpModuleName);
+
+        [DllImport("d3d11.dll")]
+        private static extern int D3D11CreateDevice(
+            IntPtr adapter, int driverType, IntPtr software, uint flags,
+            IntPtr featureLevels, uint featureLevelsCount, uint sdkVersion,
+            out IntPtr device, out int featureLevel, out IntPtr immediateContext);
+
+        [DllImport("user32.dll")]
+        private static extern bool ClientToScreen(IntPtr hWnd, ref POINT lpPoint);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct POINT
+        {
+            public int X;
+            public int Y;
+        }
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
@@ -130,29 +170,176 @@ namespace TaskbarFrostEffect
         [DllImport("dwmapi.dll")]
         private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out RECT pvAttribute, int cbAttribute);
 
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetDC(IntPtr hWnd);
+
+        [DllImport("user32.dll")]
+        private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDC);
+
+        [DllImport("gdi32.dll")]
+        private static extern int GetDeviceCaps(IntPtr hdc, int nIndex);
+
+        private const int LOGPIXELSX = 88;
+        private const int LOGPIXELSY = 90;
+
         [StructLayout(LayoutKind.Sequential)]
         private struct RECT
         {
             public int Left, Top, Right, Bottom;
         }
 
-        private sealed class DesktopSceneHost : FrameworkElement
+        [StructLayout(LayoutKind.Sequential)]
+        private struct SWAPDESC
         {
-            private readonly DesktopWallpaperWindow _owner;
+            public uint Width;
+            public uint Height;
+            public int Format;
+            public int Stereo;
+            public uint SampleCount;
+            public uint SampleQuality;
+            public uint BufferUsage;
+            public uint BufferCount;
+            public int Scaling;
+            public int SwapEffect;
+            public int AlphaMode;
+            public uint Flags;
+        }
 
-            public DesktopSceneHost(DesktopWallpaperWindow owner)
-            {
-                _owner = owner;
-                IsHitTestVisible = false;
-            }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct TEX2DDESC
+        {
+            public uint Width;
+            public uint Height;
+            public uint MipLevels;
+            public uint ArraySize;
+            public int Format;
+            public uint SampleCount;
+            public uint SampleQuality;
+            public int Usage;
+            public uint BindFlags;
+            public uint CPUAccessFlags;
+            public uint MiscFlags;
+        }
 
-            protected override void OnRender(DrawingContext dc)
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct WNDCLASSEXW
+        {
+            public uint cbSize;
+            public uint style;
+            public WndProcDelegate lpfnWndProc;
+            public int cbClsExtra;
+            public int cbWndExtra;
+            public IntPtr hInstance;
+            public IntPtr hIcon;
+            public IntPtr hCursor;
+            public IntPtr hbrBackground;
+            public string lpszMenuName;
+            public string lpszClassName;
+            public IntPtr hIconSm;
+        }
+
+        private delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        private static readonly WndProcDelegate _hostWndProc = HostWndProc;
+        private static bool _hostClassRegistered = false;
+        private static readonly Guid _iidTexture2D = new Guid("6f15aaf2-d208-4e89-9ab4-489535d34f9c");
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int QueryInterfaceFn(IntPtr self, ref Guid iid, out IntPtr obj);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int CreateTexture2DFn(IntPtr self, ref TEX2DDESC desc, IntPtr initialData, out IntPtr texture2D);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int GetAdapterFn(IntPtr self, out IntPtr adapter);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int GetParentFn(IntPtr self, ref Guid iid, out IntPtr parent);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int CreateSwapChainForHwndFn(
+            IntPtr self, IntPtr device, IntPtr hwnd, ref SWAPDESC desc,
+            IntPtr fullscreenDesc, IntPtr restrictToOutput, out IntPtr swapChain);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int GetBufferFn(IntPtr self, uint buffer, ref Guid iid, out IntPtr surface);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate int PresentFn(IntPtr self, uint syncInterval, uint flags);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate void CopyResourceFn(IntPtr self, IntPtr dstResource, IntPtr srcResource);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+        private delegate void UpdateSubresourceFn(
+            IntPtr self, IntPtr dstResource, uint dstSubresource, IntPtr dstBox,
+            IntPtr srcData, uint srcRowPitch, uint srcDepthPitch);
+
+        private static Delegate ComSlot(IntPtr obj, int slot, Type delegateType)
+        {
+            IntPtr vtbl = Marshal.ReadIntPtr(obj);
+            return Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(vtbl, slot * IntPtr.Size), delegateType);
+        }
+
+        private static IntPtr HostWndProc(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam)
+        {
+            switch (msg)
             {
-                _owner.RenderScene(dc, ActualWidth, ActualHeight);
+                case WM_ERASEBKGND:
+                    return new IntPtr(1);
+                case WM_PAINT:
+                    ValidateRect(hWnd, IntPtr.Zero);
+                    return IntPtr.Zero;
+                case WM_NCHITTEST:
+                    return new IntPtr(HTTRANSPARENT);
+                case WM_MOUSEACTIVATE:
+                    return new IntPtr(MA_NOACTIVATE);
+                default:
+                    return DefWindowProcW(hWnd, msg, wParam, lParam);
             }
         }
 
-        private readonly DesktopSceneHost _host;
+        private static void EnsureHostWindowClass()
+        {
+            if (_hostClassRegistered) return;
+            var wc = new WNDCLASSEXW
+            {
+                cbSize = (uint)Marshal.SizeOf(typeof(WNDCLASSEXW)),
+                style = 0,
+                lpfnWndProc = _hostWndProc,
+                cbClsExtra = 0,
+                cbWndExtra = 0,
+                hInstance = GetModuleHandleW(null),
+                hIcon = IntPtr.Zero,
+                hCursor = IntPtr.Zero,
+                hbrBackground = IntPtr.Zero,
+                lpszMenuName = null,
+                lpszClassName = "TaskbarFrostD3DHost",
+                hIconSm = IntPtr.Zero
+            };
+            RegisterClassExW(ref wc);
+            _hostClassRegistered = true;
+        }
+
+        private readonly DrawingVisual _frameVisual = new DrawingVisual();
+        private RenderTargetBitmap _frameRtb;
+        private byte[] _framePixels;
+        private GCHandle _pinnedPixels;
+        private int _renderW = 0;
+        private int _renderH = 0;
+
+        private IntPtr _d3dDevice = IntPtr.Zero;
+        private IntPtr _d3dContext = IntPtr.Zero;
+        private IntPtr _dxgiSwapChain = IntPtr.Zero;
+        private IntPtr _d3dUploadTex = IntPtr.Zero;
+        private GetBufferFn _dxgiGetBuffer;
+        private CopyResourceFn _d3dCopyResource;
+        private UpdateSubresourceFn _d3dUpdateSubresource;
+        private PresentFn _d3dPresent;
+        private int _swapW = 0;
+        private int _swapH = 0;
+        private bool _isPresenting = false;
+
         private readonly DispatcherTimer _animTimer;
         private readonly DispatcherTimer _visTimer;
         private readonly Random _rng = new Random();
@@ -208,25 +395,20 @@ namespace TaskbarFrostEffect
             Title = "TaskbarFrostDesktopScene";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
-            AllowsTransparency = true;
-            Background = System.Windows.Media.Brushes.Transparent;
+            AllowsTransparency = false;
+            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(14, 24, 46));
             ShowInTaskbar = false;
             ShowActivated = false;
             Topmost = false;
             IsHitTestVisible = false;
 
-            _host = new DesktopSceneHost(this);
-            Content = _host;
-
-            SourceInitialized += OnSourceInitialized;
-            Loaded += OnLoaded;
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
             SystemEvents.SessionSwitch += OnSessionSwitch;
             SystemEvents.PowerModeChanged += OnPowerModeChanged;
 
             _animTimer = new DispatcherTimer(DispatcherPriority.Render)
             {
-                Interval = TimeSpan.FromMilliseconds(20)
+                Interval = TimeSpan.FromMilliseconds(33)
             };
             _animTimer.Tick += OnAnimTick;
 
@@ -237,23 +419,226 @@ namespace TaskbarFrostEffect
             _visTimer.Tick += OnVisTick;
         }
 
-        private void OnSourceInitialized(object sender, EventArgs e)
+        public new void Show()
         {
-            _myHwnd = new WindowInteropHelper(this).Handle;
-            UpdateMetrics();
-            InitAtmosphereAndParticles();
+            if (_isClosing) return;
+            if (_myHwnd == IntPtr.Zero)
+            {
+                UpdateMetrics();
+                EnsureHostWindowClass();
+                uint exStyle = (uint)(WS_EX_NOREDIRECTIONBITMAP | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT);
+                uint style = unchecked((uint)WS_POPUP);
+                _myHwnd = CreateWindowExW(
+                    exStyle, "TaskbarFrostD3DHost", "TaskbarFrostDesktopScene", style,
+                    0, 0, _physW, _physH,
+                    IntPtr.Zero, IntPtr.Zero, GetModuleHandleW(null), IntPtr.Zero);
+                if (_myHwnd == IntPtr.Zero) return;
+
+                InitAtmosphereAndParticles();
+                AttachToDesktop();
+                PresentFrame();
+                EvaluateDesktopVisibility();
+
+                _animTimer.Start();
+                _visTimer.Start();
+            }
+            else
+            {
+                UpdateMetrics();
+                AttachToDesktop();
+                PresentFrame();
+                EvaluateDesktopVisibility();
+            }
         }
 
-        private void OnLoaded(object sender, RoutedEventArgs e)
+        private void EnsureRenderBuffer()
         {
-            _myHwnd = new WindowInteropHelper(this).Handle;
-            UpdateMetrics();
-            AttachToDesktop();
-            EvaluateDesktopVisibility();
+            int targetW = Math.Max(320, Math.Min(_physW, Math.Min(1920, (int)Math.Round(_logicalW))));
+            int rw = targetW;
+            int rh = Math.Max(200, (int)Math.Round(rw * ((double)_physH / Math.Max(1, _physW))));
+            if (_frameRtb != null && _renderW == rw && _renderH == rh && _pinnedPixels.IsAllocated)
+            {
+                return;
+            }
 
-            _animTimer.Start();
-            _visTimer.Start();
-            _host.InvalidateVisual();
+            if (_pinnedPixels.IsAllocated)
+            {
+                _pinnedPixels.Free();
+            }
+
+            _renderW = rw;
+            _renderH = rh;
+            _framePixels = new byte[_renderW * _renderH * 4];
+            _pinnedPixels = GCHandle.Alloc(_framePixels, GCHandleType.Pinned);
+
+            double dpiX = _logicalW > 1.0 ? 96.0 * _renderW / _logicalW : 96.0;
+            double dpiY = _logicalH > 1.0 ? 96.0 * _renderH / _logicalH : 96.0;
+            _frameRtb = new RenderTargetBitmap(_renderW, _renderH, dpiX, dpiY, PixelFormats.Pbgra32);
+        }
+
+        private void ReleaseD3D()
+        {
+            _dxgiGetBuffer = null;
+            _d3dCopyResource = null;
+            _d3dUpdateSubresource = null;
+            _d3dPresent = null;
+            _swapW = 0;
+            _swapH = 0;
+
+            if (_d3dUploadTex != IntPtr.Zero) { try { Marshal.Release(_d3dUploadTex); } catch { } _d3dUploadTex = IntPtr.Zero; }
+            if (_dxgiSwapChain != IntPtr.Zero) { try { Marshal.Release(_dxgiSwapChain); } catch { } _dxgiSwapChain = IntPtr.Zero; }
+            if (_d3dContext != IntPtr.Zero) { try { Marshal.Release(_d3dContext); } catch { } _d3dContext = IntPtr.Zero; }
+            if (_d3dDevice != IntPtr.Zero) { try { Marshal.Release(_d3dDevice); } catch { } _d3dDevice = IntPtr.Zero; }
+        }
+
+        private bool EnsureD3DSwapChain()
+        {
+            if (_myHwnd == IntPtr.Zero || _renderW <= 0 || _renderH <= 0) return false;
+            if (_dxgiSwapChain != IntPtr.Zero && _d3dUploadTex != IntPtr.Zero && _swapW == _renderW && _swapH == _renderH)
+            {
+                return true;
+            }
+
+            ReleaseD3D();
+
+            IntPtr dxgi = IntPtr.Zero, adap = IntPtr.Zero, fac = IntPtr.Zero;
+            try
+            {
+                int level;
+                int hr = D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out _d3dDevice, out level, out _d3dContext);
+                if (hr < 0)
+                {
+                    hr = D3D11CreateDevice(IntPtr.Zero, 5, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out _d3dDevice, out level, out _d3dContext);
+                }
+                if (hr < 0 || _d3dDevice == IntPtr.Zero || _d3dContext == IntPtr.Zero)
+                {
+                    ReleaseD3D();
+                    return false;
+                }
+
+                Guid iidDxgiDevice = new Guid("54ec77fa-1377-44e6-8c32-88fd5f44c84c");
+                Guid iidFactory2 = new Guid("50c83a1c-e072-4c48-87b0-3630fa36a6d0");
+
+                hr = ((QueryInterfaceFn)ComSlot(_d3dDevice, 0, typeof(QueryInterfaceFn)))(_d3dDevice, ref iidDxgiDevice, out dxgi);
+                if (hr < 0 || dxgi == IntPtr.Zero) { ReleaseD3D(); return false; }
+
+                hr = ((GetAdapterFn)ComSlot(dxgi, 7, typeof(GetAdapterFn)))(dxgi, out adap);
+                if (hr < 0 || adap == IntPtr.Zero) { ReleaseD3D(); return false; }
+
+                hr = ((GetParentFn)ComSlot(adap, 6, typeof(GetParentFn)))(adap, ref iidFactory2, out fac);
+                if (hr < 0 || fac == IntPtr.Zero) { ReleaseD3D(); return false; }
+
+                var desc = new SWAPDESC
+                {
+                    Width = (uint)_renderW,
+                    Height = (uint)_renderH,
+                    Format = 87,
+                    Stereo = 0,
+                    SampleCount = 1,
+                    SampleQuality = 0,
+                    BufferUsage = 0x20,
+                    BufferCount = 3,
+                    Scaling = 0,
+                    SwapEffect = 4,
+                    AlphaMode = 0,
+                    Flags = 0
+                };
+
+                var createSwap = (CreateSwapChainForHwndFn)ComSlot(fac, 15, typeof(CreateSwapChainForHwndFn));
+                hr = createSwap(fac, _d3dDevice, _myHwnd, ref desc, IntPtr.Zero, IntPtr.Zero, out _dxgiSwapChain);
+                if (hr < 0 || _dxgiSwapChain == IntPtr.Zero)
+                {
+                    desc.SwapEffect = 3;
+                    hr = createSwap(fac, _d3dDevice, _myHwnd, ref desc, IntPtr.Zero, IntPtr.Zero, out _dxgiSwapChain);
+                }
+                if (hr < 0 || _dxgiSwapChain == IntPtr.Zero) { ReleaseD3D(); return false; }
+
+                var texDesc = new TEX2DDESC
+                {
+                    Width = (uint)_renderW,
+                    Height = (uint)_renderH,
+                    MipLevels = 1,
+                    ArraySize = 1,
+                    Format = 87,
+                    SampleCount = 1,
+                    SampleQuality = 0,
+                    Usage = 0,
+                    BindFlags = 0x08,
+                    CPUAccessFlags = 0,
+                    MiscFlags = 0
+                };
+                hr = ((CreateTexture2DFn)ComSlot(_d3dDevice, 5, typeof(CreateTexture2DFn)))(
+                    _d3dDevice, ref texDesc, IntPtr.Zero, out _d3dUploadTex);
+                if (hr < 0 || _d3dUploadTex == IntPtr.Zero) { ReleaseD3D(); return false; }
+
+                _dxgiGetBuffer = (GetBufferFn)ComSlot(_dxgiSwapChain, 9, typeof(GetBufferFn));
+                _d3dCopyResource = (CopyResourceFn)ComSlot(_d3dContext, 47, typeof(CopyResourceFn));
+                _d3dUpdateSubresource = (UpdateSubresourceFn)ComSlot(_d3dContext, 48, typeof(UpdateSubresourceFn));
+                _d3dPresent = (PresentFn)ComSlot(_dxgiSwapChain, 8, typeof(PresentFn));
+                _swapW = _renderW;
+                _swapH = _renderH;
+                return true;
+            }
+            catch
+            {
+                ReleaseD3D();
+                return false;
+            }
+            finally
+            {
+                if (fac != IntPtr.Zero) { try { Marshal.Release(fac); } catch { } }
+                if (adap != IntPtr.Zero) { try { Marshal.Release(adap); } catch { } }
+                if (dxgi != IntPtr.Zero) { try { Marshal.Release(dxgi); } catch { } }
+            }
+        }
+
+        private void PresentFrame()
+        {
+            if (_isClosing || _isPresenting || _myHwnd == IntPtr.Zero || _logicalW < 10.0 || _logicalH < 10.0) return;
+
+            _isPresenting = true;
+            try
+            {
+                EnsureRenderBuffer();
+                if (_frameRtb == null || !EnsureD3DSwapChain()) return;
+
+                using (DrawingContext dc = _frameVisual.RenderOpen())
+                {
+                    RenderScene(dc, _logicalW, _logicalH);
+                }
+                _frameRtb.Clear();
+                _frameRtb.Render(_frameVisual);
+                _frameRtb.CopyPixels(_framePixels, _renderW * 4, 0);
+
+                _d3dUpdateSubresource(
+                    _d3dContext, _d3dUploadTex, 0, IntPtr.Zero,
+                    _pinnedPixels.AddrOfPinnedObject(), (uint)(_renderW * 4), 0);
+
+                IntPtr backBuf = IntPtr.Zero;
+                Guid iidTex = _iidTexture2D;
+                int hrBuf = _dxgiGetBuffer(_dxgiSwapChain, 0, ref iidTex, out backBuf);
+                if (hrBuf >= 0 && backBuf != IntPtr.Zero)
+                {
+                    try
+                    {
+                        _d3dCopyResource(_d3dContext, backBuf, _d3dUploadTex);
+                    }
+                    finally
+                    {
+                        Marshal.Release(backBuf);
+                    }
+                }
+
+                int hr = _d3dPresent(_dxgiSwapChain, 1, 0);
+                if (hr == unchecked((int)0x887A0005) || hr == unchecked((int)0x887A0007))
+                {
+                    ReleaseD3D();
+                }
+            }
+            finally
+            {
+                _isPresenting = false;
+            }
         }
 
         private void OnDisplaySettingsChanged(object sender, EventArgs e)
@@ -300,11 +685,20 @@ namespace TaskbarFrostEffect
 
         private void UpdateMetrics()
         {
-            var source = PresentationSource.FromVisual(this);
-            if (source != null && source.CompositionTarget != null)
+            IntPtr screenDc = GetDC(IntPtr.Zero);
+            if (screenDc != IntPtr.Zero)
             {
-                _dpiScaleX = source.CompositionTarget.TransformToDevice.M11;
-                _dpiScaleY = source.CompositionTarget.TransformToDevice.M22;
+                try
+                {
+                    int dpiX = GetDeviceCaps(screenDc, LOGPIXELSX);
+                    int dpiY = GetDeviceCaps(screenDc, LOGPIXELSY);
+                    _dpiScaleX = dpiX > 0 ? dpiX / 96.0 : 1.0;
+                    _dpiScaleY = dpiY > 0 ? dpiY / 96.0 : 1.0;
+                }
+                finally
+                {
+                    ReleaseDC(IntPtr.Zero, screenDc);
+                }
             }
             if (_dpiScaleX <= 0.01) _dpiScaleX = 1.0;
             if (_dpiScaleY <= 0.01) _dpiScaleY = 1.0;
@@ -314,10 +708,7 @@ namespace TaskbarFrostEffect
             _logicalW = _physW / _dpiScaleX;
             _logicalH = _physH / _dpiScaleY;
 
-            Left = 0.0;
-            Top = 0.0;
-            Width = _logicalW;
-            Height = _logicalH;
+            EnsureRenderBuffer();
 
             IntPtr tray = FindWindow("Shell_TrayWnd", null);
             if (tray != IntPtr.Zero)
@@ -345,6 +736,7 @@ namespace TaskbarFrostEffect
             _isRaisedDesktop = (progEx & WS_EX_NOREDIRECTIONBITMAP) != 0;
 
             IntPtr msgRes;
+            SendMessageTimeout(progman, 0x052C, IntPtr.Zero, IntPtr.Zero, SMTO_NORMAL, 1000, out msgRes);
             SendMessageTimeout(progman, 0x052C, new IntPtr(0xD), new IntPtr(0x1), SMTO_NORMAL, 1000, out msgRes);
 
             if (_isRaisedDesktop)
@@ -352,21 +744,16 @@ namespace TaskbarFrostEffect
                 _shellDefView = FindWindowEx(progman, IntPtr.Zero, "SHELLDLL_DefView", null);
                 _workerW = FindWindowEx(progman, IntPtr.Zero, "WorkerW", null);
 
-                int style = GetWindowLong(_myHwnd, GWL_STYLE);
-                style = (style & ~(WS_POPUP | WS_CAPTION | WS_THICKFRAME)) | WS_CHILD;
-                SetWindowLong(_myHwnd, GWL_STYLE, style);
-
-                int exStyle = GetWindowLong(_myHwnd, GWL_EXSTYLE);
-                exStyle |= WS_EX_LAYERED | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT;
-                SetWindowLong(_myHwnd, GWL_EXSTYLE, exStyle);
-
                 if (GetParent(_myHwnd) != progman)
                 {
                     SetParent(_myHwnd, progman);
                 }
 
+                POINT origin = new POINT();
+                ClientToScreen(progman, ref origin);
+
                 IntPtr insertAfter = (_shellDefView != IntPtr.Zero) ? _shellDefView : HWND_BOTTOM;
-                SetWindowPos(_myHwnd, insertAfter, 0, 0, _physW, _physH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                SetWindowPos(_myHwnd, insertAfter, -origin.X, -origin.Y, _physW, _physH, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 
                 if (_workerW != IntPtr.Zero)
                 {
@@ -396,16 +783,14 @@ namespace TaskbarFrostEffect
                 _shellDefView = defParent;
                 _workerW = workerTarget;
 
-                int exStyle = GetWindowLong(_myHwnd, GWL_EXSTYLE);
-                exStyle |= WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TRANSPARENT;
-                SetWindowLong(_myHwnd, GWL_EXSTYLE, exStyle);
-
                 IntPtr parentTarget = (workerTarget != IntPtr.Zero) ? workerTarget : progman;
                 if (GetParent(_myHwnd) != parentTarget)
                 {
                     SetParent(_myHwnd, parentTarget);
                 }
-                SetWindowPos(_myHwnd, IntPtr.Zero, 0, 0, _physW, _physH, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+                POINT origin = new POINT();
+                ClientToScreen(parentTarget, ref origin);
+                SetWindowPos(_myHwnd, IntPtr.Zero, -origin.X, -origin.Y, _physW, _physH, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
 
                 _attachedProgman = progman;
                 _isAttached = true;
@@ -443,7 +828,7 @@ namespace TaskbarFrostEffect
                 }
             }
             UpdateSceneSimulation(dt);
-            _host.InvalidateVisual();
+            PresentFrame();
         }
 
         private void OnVisTick(object sender, EventArgs e)
@@ -483,7 +868,9 @@ namespace TaskbarFrostEffect
                     {
                         SetWindowPos(_workerW, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
                     }
-                    SetWindowPos(_myHwnd, afterMe, 0, 0, _physW, _physH, SWP_NOACTIVATE);
+                    POINT origin = new POINT();
+                    ClientToScreen(curProgman, ref origin);
+                    SetWindowPos(_myHwnd, afterMe, -origin.X, -origin.Y, _physW, _physH, SWP_NOACTIVATE);
                 }
             }
 
@@ -631,9 +1018,11 @@ namespace TaskbarFrostEffect
                     ShowWindow(_myHwnd, SW_SHOWNA);
                     if (_isRaisedDesktop && _shellDefView != IntPtr.Zero)
                     {
-                        SetWindowPos(_myHwnd, _shellDefView, 0, 0, _physW, _physH, SWP_NOACTIVATE);
+                        POINT origin = new POINT();
+                        if (_attachedProgman != IntPtr.Zero) ClientToScreen(_attachedProgman, ref origin);
+                        SetWindowPos(_myHwnd, _shellDefView, -origin.X, -origin.Y, _physW, _physH, SWP_NOACTIVATE);
                     }
-                    _host.InvalidateVisual();
+                    PresentFrame();
                 }
             }
             else
@@ -644,9 +1033,14 @@ namespace TaskbarFrostEffect
                 }
             }
 
+            bool wasVisible = _isDesktopCurrentlyVisible;
             _isDesktopCurrentlyVisible = shouldAnimate;
             if (shouldAnimate)
             {
+                if (!wasVisible)
+                {
+                    PresentFrame();
+                }
                 if (!_animTimer.IsEnabled) _animTimer.Start();
             }
             else
@@ -698,7 +1092,7 @@ namespace TaskbarFrostEffect
                 InvalidateBackdropCache();
                 RebalanceParticlesForTheme();
                 ResetSkyEventForTheme();
-                _host.InvalidateVisual();
+                PresentFrame();
             }
         }
 
@@ -706,7 +1100,7 @@ namespace TaskbarFrostEffect
         {
             _intensity = intensity;
             RebalanceParticlesForTheme();
-            _host.InvalidateVisual();
+            PresentFrame();
         }
 
         public void SetSceneMode(DesktopSceneMode mode)
@@ -721,7 +1115,7 @@ namespace TaskbarFrostEffect
             {
                 _backdropStyle = style;
                 InvalidateBackdropCache();
-                _host.InvalidateVisual();
+                PresentFrame();
             }
         }
 
@@ -734,20 +1128,20 @@ namespace TaskbarFrostEffect
         public void SetTopGarlandEnabled(bool enabled)
         {
             _topGarlandEnabled = enabled;
-            _host.InvalidateVisual();
+            PresentFrame();
         }
 
         public void SetSideTreesEnabled(bool enabled)
         {
             _sideTreesEnabled = enabled;
-            _host.InvalidateVisual();
+            PresentFrame();
         }
 
         public void TriggerSkyEventNow()
         {
             SpawnSkyEvent(true);
             EvaluateDesktopVisibility();
-            _host.InvalidateVisual();
+            PresentFrame();
         }
 
         public void DetachAndClose()
@@ -761,22 +1155,29 @@ namespace TaskbarFrostEffect
             try { SystemEvents.SessionSwitch -= OnSessionSwitch; } catch { }
             try { SystemEvents.PowerModeChanged -= OnPowerModeChanged; } catch { }
 
-            if (_myHwnd != IntPtr.Zero)
-            {
-                try
-                {
-                    ShowWindow(_myHwnd, SW_HIDE);
-                    SetParent(_myHwnd, IntPtr.Zero);
-                }
-                catch { }
-            }
+            ReleaseD3D();
 
             if (!_isRaisedDesktop)
             {
                 try { SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, null, SPIF_UPDATEINIFILE); } catch { }
             }
 
-            try { Close(); } catch { }
+            if (_pinnedPixels.IsAllocated)
+            {
+                try { _pinnedPixels.Free(); } catch { }
+            }
+
+            if (_myHwnd != IntPtr.Zero)
+            {
+                try
+                {
+                    ShowWindow(_myHwnd, SW_HIDE);
+                    SetParent(_myHwnd, IntPtr.Zero);
+                    DestroyWindow(_myHwnd);
+                }
+                catch { }
+                _myHwnd = IntPtr.Zero;
+            }
         }
 
         private void RenderScene(DrawingContext dc, double w, double h)
