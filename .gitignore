@@ -1,0 +1,11 @@
+# Build Artifacts
+*.exe
+*.pdb
+*.user
+bin/
+obj/
+.vs/
+
+# Runtime Config & Logs
+error.log
+city.txt
