@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using Microsoft.Win32;
 
 namespace TaskbarFrostEffect
 {
@@ -96,6 +98,8 @@ namespace TaskbarFrostEffect
         private double _celYCache = 0.0;
         private double _waterTopYCache = 0.0;
         private bool _hasCabinLandmark = false;
+        private BitmapSource _originalWallpaperBmp;
+        private string _originalWallpaperKey;
 
         private void InvalidateBackdropCache()
         {
@@ -533,8 +537,10 @@ namespace TaskbarFrostEffect
 
         private void EnsureBackdropCache(double w, double h)
         {
-            int pw = Math.Max(1, (int)Math.Round(w * _dpiScaleX));
-            int ph = Math.Max(1, (int)Math.Round(h * _dpiScaleY));
+            int pw = (_renderW > 0) ? _renderW : Math.Max(1, (int)Math.Round(w * _dpiScaleX));
+            int ph = (_renderH > 0) ? _renderH : Math.Max(1, (int)Math.Round(h * _dpiScaleY));
+            double cacheDpiX = w > 1.0 ? 96.0 * pw / w : 96.0;
+            double cacheDpiY = h > 1.0 ? 96.0 * ph / h : 96.0;
 
             if (_backdropCache != null &&
                 _cachedBackdropTheme == _theme &&
@@ -569,14 +575,97 @@ namespace TaskbarFrostEffect
                 }
             }
 
-            var bmp = new RenderTargetBitmap(pw, ph, 96.0 * _dpiScaleX, 96.0 * _dpiScaleY, PixelFormats.Pbgra32);
+            var bmp = new RenderTargetBitmap(pw, ph, cacheDpiX, cacheDpiY, PixelFormats.Pbgra32);
             bmp.Render(dv);
             bmp.Freeze();
             _backdropCache = bmp;
         }
 
+        private BitmapSource LoadOriginalWallpaper()
+        {
+            string candidatePath = null;
+            try
+            {
+                string transcoded = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    @"Microsoft\Windows\Themes\TranscodedWallpaper");
+                if (File.Exists(transcoded))
+                {
+                    candidatePath = transcoded;
+                }
+            }
+            catch { }
+
+            if (string.IsNullOrEmpty(candidatePath))
+            {
+                try
+                {
+                    using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop", false))
+                    {
+                        if (key != null)
+                        {
+                            string wp = key.GetValue("WallPaper") as string;
+                            if (!string.IsNullOrEmpty(wp) && File.Exists(wp))
+                            {
+                                candidatePath = wp;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+
+            if (string.IsNullOrEmpty(candidatePath)) return null;
+
+            try
+            {
+                DateTime mtime = File.GetLastWriteTimeUtc(candidatePath);
+                string cacheKey = candidatePath + "|" + mtime.Ticks;
+                if (_originalWallpaperBmp != null && _originalWallpaperKey == cacheKey)
+                {
+                    return _originalWallpaperBmp;
+                }
+
+                byte[] bytes = File.ReadAllBytes(candidatePath);
+                if (bytes == null || bytes.Length == 0) return null;
+
+                var bmp = new BitmapImage();
+                using (var ms = new MemoryStream(bytes))
+                {
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.StreamSource = ms;
+                    bmp.EndInit();
+                }
+                bmp.Freeze();
+                _originalWallpaperBmp = bmp;
+                _originalWallpaperKey = cacheKey;
+                return _originalWallpaperBmp;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
         private bool TryDrawOriginalWallpaper(DrawingContext dc, double w, double h)
         {
+            BitmapSource orig = LoadOriginalWallpaper();
+            if (orig == null || orig.PixelWidth <= 0 || orig.PixelHeight <= 0)
+            {
+                return false;
+            }
+
+            double scale = Math.Max(w / orig.PixelWidth, h / orig.PixelHeight);
+            double dw = orig.PixelWidth * scale;
+            double dh = orig.PixelHeight * scale;
+            double dx = (w - dw) * 0.5;
+            double dy = (h - dh) * 0.5;
+
+            dc.PushClip(new RectangleGeometry(new Rect(0, 0, w, h)));
+            dc.DrawImage(orig, new Rect(dx, dy, dw, dh));
+            dc.Pop();
+
             var pal = GetTimeAdjustedPalette(_theme, _dayProgress);
             var wash = new SolidColorBrush(System.Windows.Media.Color.FromArgb(24, pal.SkyMid.R, pal.SkyMid.G, pal.SkyMid.B));
             wash.Freeze();
