@@ -362,7 +362,7 @@ namespace TaskbarFrostEffect
 
             _layoutTimer = new DispatcherTimer(DispatcherPriority.Normal)
             {
-                Interval = TimeSpan.FromMilliseconds(100)
+                Interval = TimeSpan.FromMilliseconds(250)
             };
             _layoutTimer.Tick += OnLayoutTick;
         }
@@ -381,19 +381,12 @@ namespace TaskbarFrostEffect
 
             _winEventProc = OnWinEvent;
             uint flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
-            uint[,] ranges = new uint[,]
+            IntPtr hHook = SetWinEventHook(
+                EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
+                IntPtr.Zero, _winEventProc, 0, 0, flags);
+            if (hHook != IntPtr.Zero)
             {
-                { EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND },
-                { EVENT_SYSTEM_CAPTURESTART, EVENT_SYSTEM_CAPTUREEND },
-                { EVENT_OBJECT_SHOW, EVENT_OBJECT_REORDER }
-            };
-            for (int i = 0; i < ranges.GetLength(0); i++)
-            {
-                IntPtr hHook = SetWinEventHook(ranges[i, 0], ranges[i, 1], IntPtr.Zero, _winEventProc, 0, 0, flags);
-                if (hHook != IntPtr.Zero)
-                {
-                    _winEventHooks.Add(hHook);
-                }
+                _winEventHooks.Add(hHook);
             }
 
             var source = PresentationSource.FromVisual(this);
@@ -460,10 +453,44 @@ namespace TaskbarFrostEffect
             base.OnClosed(e);
         }
 
+        private static bool IsSystemTaskbarPopupActive()
+        {
+            IntPtr overflowNew = FindWindow("TopLevelWindowForOverflowXamlIsland", null);
+            if (overflowNew != IntPtr.Zero && IsWindowVisible(overflowNew)) return true;
+
+            IntPtr overflowOld = FindWindow("NotifyIconOverflowWindow", null);
+            if (overflowOld != IntPtr.Zero && IsWindowVisible(overflowOld)) return true;
+
+            IntPtr fg = GetForegroundWindow();
+            if (fg != IntPtr.Zero)
+            {
+                var sb = new System.Text.StringBuilder(128);
+                GetClassName(fg, sb, sb.Capacity);
+                string cls = sb.ToString();
+                if (cls == "TopLevelWindowForOverflowXamlIsland" ||
+                    cls == "NotifyIconOverflowWindow" ||
+                    cls == "ControlCenterWindow" ||
+                    cls == "Windows.UI.Core.CoreWindow" ||
+                    cls == "#32768" ||
+                    cls == "Shell_TrayWnd" ||
+                    cls.StartsWith("XamlExplorerHostIslandWindow", StringComparison.Ordinal) ||
+                    cls.StartsWith("WindowsForms10.Window.", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
         {
             if (msg == WM_WINDOWPOSCHANGING && Visibility == Visibility.Visible && !_allowZOrderDemote)
             {
+                if (IsSystemTaskbarPopupActive())
+                {
+                    return IntPtr.Zero;
+                }
                 WINDOWPOS wp = (WINDOWPOS)Marshal.PtrToStructure(lParam, typeof(WINDOWPOS));
                 if ((wp.flags & SWP_NOZORDER) == 0 && wp.hwndInsertAfter != HWND_TOPMOST && wp.hwndInsertAfter != HWND_TOP)
                 {
@@ -479,15 +506,10 @@ namespace TaskbarFrostEffect
             int idObject, int idChild, uint dwEventThread, uint dwmsEventTime)
         {
             if (!IsEffectEnabled || Visibility != Visibility.Visible || _myHwnd == IntPtr.Zero) return;
-            if ((eventType == EVENT_OBJECT_SHOW || eventType == EVENT_OBJECT_REORDER) && idObject != 0) return;
+            if (IsSystemTaskbarPopupActive()) return;
 
-            if (eventType == EVENT_SYSTEM_FOREGROUND ||
-                eventType == EVENT_SYSTEM_CAPTURESTART ||
-                eventType == EVENT_SYSTEM_CAPTUREEND ||
-                hwnd == _cachedTrayHwnd ||
-                hwnd == IntPtr.Zero)
+            if (eventType == EVENT_SYSTEM_FOREGROUND)
             {
-                _zOrderBurstFrames = 10;
                 IntPtr tray = _cachedTrayHwnd != IntPtr.Zero ? _cachedTrayHwnd : FindWindow("Shell_TrayWnd", null);
                 if (tray != IntPtr.Zero)
                 {
@@ -660,31 +682,10 @@ namespace TaskbarFrostEffect
         private void EnsureAboveTaskbar(IntPtr trayHwnd)
         {
             if (Visibility != Visibility.Visible || _myHwnd == IntPtr.Zero || trayHwnd == IntPtr.Zero) return;
+            if (IsSystemTaskbarPopupActive()) return;
             if (IsAboveWindow(_myHwnd, trayHwnd)) return;
 
             SetWindowPos(_myHwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            if (IsAboveWindow(_myHwnd, trayHwnd)) return;
-
-            SetWindowPos(_myHwnd, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            if (IsAboveWindow(_myHwnd, trayHwnd)) return;
-
-            _allowZOrderDemote = true;
-            try
-            {
-                SetWindowPos(_myHwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-                SetWindowPos(_myHwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
-            }
-            finally
-            {
-                _allowZOrderDemote = false;
-            }
-            if (IsAboveWindow(_myHwnd, trayHwnd)) return;
-
-            if ((GetWindowLong(_myHwnd, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0)
-            {
-                SetWindowPos(trayHwnd, _myHwnd, 0, 0, 0, 0,
-                    SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-            }
         }
 
         private void InitSpecialEffects()
@@ -959,12 +960,7 @@ namespace TaskbarFrostEffect
         {
             if (!IsEffectEnabled || Visibility != Visibility.Visible) return;
             _animFrameCount++;
-            if (_zOrderBurstFrames > 0)
-            {
-                _zOrderBurstFrames--;
-                if (_cachedTrayHwnd != IntPtr.Zero) EnsureAboveTaskbar(_cachedTrayHwnd);
-            }
-            else if (_animFrameCount % 3 == 0 && _cachedTrayHwnd != IntPtr.Zero)
+            if (_animFrameCount % 8 == 0 && _cachedTrayHwnd != IntPtr.Zero && !IsSystemTaskbarPopupActive())
             {
                 EnsureAboveTaskbar(_cachedTrayHwnd);
             }
